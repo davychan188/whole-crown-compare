@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
-  <meta name="description" content="左邊列表揀樹號同相片，最多同時對比 3 張大相。可拖分隔線調整欄寬。樹冠可加箭咀；只匯出已改相片。" />
+  <meta name="description" content="一次載入只抽出 Whole view 同 Crown。可完成呢組並匯出已改樹冠，自動去下一組。最多同時對比 3 張大相。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
   <title>整棵樹與樹冠</title>
   <style>
@@ -161,6 +161,28 @@
       background: #555;
     }
     .tree-head.ok .mark { background: var(--ok); }
+    .tree-head.done .mark { background: var(--ok); box-shadow: 0 0 0 3px rgba(61, 186, 122, .35); }
+    .tree-head.done { background: rgba(61, 186, 122, .08); }
+    .done-tag {
+      flex: none; font-size: 11px; font-weight: 700; color: var(--ok);
+      border: 1px solid var(--ok); border-radius: 10px; padding: 1px 6px; white-space: nowrap;
+    }
+    button.finish { background: #246b45; border-color: #3dba7a; color: #edfff5; font-weight: 700; }
+    button.finish:hover { filter: brightness(1.08); background: #2a7d50; }
+    .held-box {
+      flex: none; border-top: 1px solid var(--line); padding: 8px;
+      font-size: 12px; color: var(--muted);
+    }
+    .held-box[hidden] { display: none !important; }
+    .held-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .held-head span { flex: 1 1 80px; min-width: 0; }
+    .held-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .held-item {
+      display: flex; align-items: center; gap: 6px;
+      min-height: 40px; padding: 4px 0;
+    }
+    .held-item .hn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+    .held-item .hr { color: var(--muted); flex: none; }
     .tree-head .count { margin-left: auto; color: var(--muted); font-weight: 600; font-size: 12px; }
     .tree-photo {
       width: 100%; text-align: left; border-radius: 0; border: 0; border-left: 3px solid transparent;
@@ -254,8 +276,8 @@
   <div class="app no-lib" id="app">
     <header>
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.2.0">版本 1.2.0</span>
-      <div class="tagline">左邊列表揀樹號；最多同時對比 3 張大相。可拖分隔線調欄寬。只匯出已改相片。</div>
+      <span class="ver" id="appVersion" title="版本 1.3.0">版本 1.3.0</span>
+      <div class="tagline">一次載入只抽出 Whole view 同 Crown。撳「完成呢組」會匯出已改樹冠並去下一組。最多同時對比 3 張，可拖分隔線調欄寬。</div>
       <div class="header-actions">
         <button type="button" class="btn-rail" id="btnToggleRail" hidden>樹號列表</button>
         <div class="out-dir" id="outDirLabel">尚未揀輸出資料夾</div>
@@ -272,6 +294,10 @@
         <button type="button" id="btnOpenWhole">開啟 Whole view</button>
         <button type="button" id="btnOpenCrown">開啟 Crown</button>
         <button type="button" id="btnClearLib" class="danger" disabled>清除全部相片</button>
+      </div>
+      <div class="group">
+        <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
+        <button type="button" id="btnUnfinish" hidden>取消完成</button>
       </div>
       <div class="group">
         <h3>樹冠箭咀</h3>
@@ -319,9 +345,14 @@
               <button type="button" id="btnNear">同下一號對比</button>
             </div>
             <div class="nav-now" id="navNow">尚未選編號</div>
+            <div class="rail-nav">
+              <button type="button" id="btnFinishRail" class="finish" disabled>完成呢組</button>
+              <button type="button" id="btnUnfinishRail" hidden>取消完成</button>
+            </div>
           </div>
           <div class="suggest" id="suggest" hidden></div>
           <div class="rail-list" id="railList"></div>
+          <div class="held-box" id="heldBox" hidden></div>
         </div>
         <div class="split-rail" id="splitRail" title="拖移以調整列表闊度（雙擊重設）" role="separator" aria-orientation="vertical" aria-label="調整列表闊度"></div>
       </aside>
@@ -404,7 +435,7 @@
     <footer>
       <div id="status">相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號配對。</div>
       <div class="help-wide">
-        左邊列表揀相（最多 3 張）· 拖分隔線調欄寬 · 樹冠可加箭咀
+        一次載入只抽 Whole view／Crown · 完成呢組 · 最多 3 張對比 · 拖分隔線調欄寬
         · <kbd>Delete</kbd> 刪除選取
         · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步
       </div>
@@ -416,7 +447,7 @@
   <input type="file" id="fileCrown" accept="image/*" hidden />
   <script>
   (function () {
-    const VERSION = "1.2.0";
+    const VERSION = "1.3.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -441,6 +472,9 @@
     }
     const slotList = [0, 1, 2].map(makeSlot);
     const library = [];
+    const held = [];
+    const doneKeys = new Set();
+    let heldSeq = 1;
     const state = {
       compareIds: [],
       groupKey: null,
@@ -452,6 +486,7 @@
       arrowPhotoId: null,
       rail: RAIL_DEFAULT,
       paneFracs: [1, 1],
+      showHeld: false,
     };
     let outputDir = null;
     let photoSeq = 1;
@@ -495,7 +530,7 @@
       }
       if (r === "CROWN" || r === "CW" || r === "樹冠") return { role: "crown", label: "Crown" };
       if (/整棵|WHOLE\s*VIEW|WHOLEVIEW/.test(r) && !/WILT/.test(r)) return { role: "whole", label: raw || "Whole view" };
-      if (/(^|\s)(CROWN|樹冠)(\s|$)/.test(r) || glued === "CROWN") return { role: "crown", label: raw || "Crown" };
+      if ((/(^|\s)(CROWN|樹冠)(\s|$)/.test(r) || glued === "CROWN") && !/WILT/.test(r)) return { role: "crown", label: raw || "Crown" };
       return { role: "other", label: raw };
     }
     function parsePhotoName(filename) {
@@ -695,6 +730,34 @@
       ar.y2 = ar.y1 + (dy / cur) * n;
     }
     function editedPhotos() { return library.filter((p) => p.arrows && p.arrows.length); }
+    function isPairRole(role) { return role === "whole" || role === "crown"; }
+    function arrowRev(p) {
+      return JSON.stringify((p.arrows || []).map((a) => [a.id, a.x1, a.y1, a.x2, a.y2, a.size, a.color]));
+    }
+    function photoHasUnsavedEdits(p) {
+      return !!(p && p.arrows && p.arrows.length && p.exportedRev !== arrowRev(p));
+    }
+    function photosForKey(key) {
+      if (!key) return [];
+      return library.filter((p) => (p.treeId || "__none__") === key);
+    }
+    function workSets() { return numberedGroups(); }
+    function nextIncompleteSet(fromKey) {
+      const list = workSets();
+      if (!list.length) return null;
+      let i = list.findIndex((g) => g.key === fromKey);
+      if (i < 0) i = -1;
+      for (let k = i + 1; k < list.length; k++) {
+        if (!doneKeys.has(list[k].key)) return list[k];
+      }
+      for (let k = 0; k <= i; k++) {
+        if (k >= 0 && !doneKeys.has(list[k].key)) return list[k];
+      }
+      return null;
+    }
+    function firstIncompleteSet() {
+      return workSets().find((g) => !doneKeys.has(g.key)) || workSets()[0] || null;
+    }
 
     function imgToView(slot, x, y) { return [slot.panX + x * slot.scale, slot.panY + y * slot.scale]; }
     function viewToImg(slot, x, y) { return [(x - slot.panX) / slot.scale, (y - slot.panY) / slot.scale]; }
@@ -829,7 +892,7 @@
     function resizeVisible() { for (const s of slotList) onPaneResize(s); }
 
     function railDrawerMode() {
-      return !!(railMq && railMq.matches && library.length);
+      return !!(railMq && railMq.matches && (library.length || held.length));
     }
     function applyRail() {
       $("app").style.setProperty("--rail", Math.round(state.rail) + "px");
@@ -868,7 +931,7 @@
       applyPaneFracs();
     }
     function updateRailToggle() {
-      const has = library.length > 0;
+      const has = library.length > 0 || held.length > 0;
       const drawer = railDrawerMode();
       $("btnToggleRail").hidden = !has || !drawer;
       $("btnCloseRail").hidden = !drawer;
@@ -1060,9 +1123,10 @@
 
     function renderLibraryUI() {
       const has = library.length > 0;
-      $("app").classList.toggle("no-lib", !has);
-      $("workspace").classList.toggle("has-lib", has);
-      $("btnClearLib").disabled = !has;
+      const hasAny = has || held.length > 0;
+      $("app").classList.toggle("no-lib", !hasAny);
+      $("workspace").classList.toggle("has-lib", hasAny);
+      $("btnClearLib").disabled = !hasAny;
       updateRailToggle();
       const listEl = $("railList");
       if (!has) {
@@ -1073,6 +1137,8 @@
         $("btnPrev").disabled = true;
         $("btnNext").disabled = true;
         $("btnNear").classList.remove("tool-on");
+        renderHeldBox();
+        syncFinishUI();
         return;
       }
       const groups = groupList();
@@ -1085,16 +1151,25 @@
         head.type = "button";
         head.className = "tree-head";
         const complete = g.key !== "__none__" && groupComplete(g);
+        const isDone = doneKeys.has(g.key);
         if (complete) head.classList.add("ok");
+        if (isDone) head.classList.add("done");
         if (g.photos.some((p) => state.compareIds.indexOf(p.id) >= 0)) head.classList.add("on");
         const mark = document.createElement("span");
         mark.className = "mark";
         const name = document.createElement("span");
         name.textContent = g.key === "__none__" ? "未識別" : g.treeId;
+        head.appendChild(mark); head.appendChild(name);
+        if (isDone) {
+          const tag = document.createElement("span");
+          tag.className = "done-tag";
+          tag.textContent = "已完成";
+          head.appendChild(tag);
+        }
         const count = document.createElement("span");
         count.className = "count";
         count.textContent = g.photos.length + " 張";
-        head.appendChild(mark); head.appendChild(name); head.appendChild(count);
+        head.appendChild(count);
         head.title = g.photos.map((p) => p.name).join("\n");
         head.addEventListener("click", () => applyGroup(g));
         block.appendChild(head);
@@ -1174,6 +1249,8 @@
           sug.appendChild(span); sug.appendChild(yes); sug.appendChild(no);
         } else sug.hidden = true;
       } else sug.hidden = true;
+      renderHeldBox();
+      syncFinishUI();
     }
     function statusReady() {
       const n = library.length;
@@ -1228,13 +1305,31 @@
       const assign = opts && opts.assign;
       const files = [...fileList].filter(isImageFile);
       if (!files.length) { setStatus("沒有可以開啟嘅相片（請用 JPG 或 PNG；部分瀏覽器不支援 HEIC）。"); return []; }
+      const filterPair = !assign || assign === "auto";
+      const toLoad = [];
+      let skipped = 0;
+      for (const file of files) {
+        const parsed = parsePhotoName(file.name || "相片");
+        if (filterPair && !isPairRole(parsed.role)) {
+          held.push({
+            id: "h" + (heldSeq++),
+            file,
+            name: originalFileName(file.name || "photo.jpg"),
+            parsed,
+            roleLabel: parsed.roleLabel || (parsed.role === "unknown" ? "未識別" : parsed.role),
+          });
+          skipped++;
+          continue;
+        }
+        toLoad.push(file);
+      }
       const added = [];
-      for (let i = 0; i < files.length; i++) {
-        setStatus("正在載入 " + (i + 1) + " / " + files.length + "：「" + files[i].name + "」…");
-        try { added.push(await makePhoto(files[i])); }
+      for (let i = 0; i < toLoad.length; i++) {
+        setStatus("正在載入 " + (i + 1) + " / " + toLoad.length + "：「" + toLoad[i].name + "」…");
+        try { added.push(await makePhoto(toLoad[i])); }
         catch (err) {
           console.error(err);
-          setStatus("無法開啟「" + files[i].name + "」。請改用 JPG 或 PNG 再試。");
+          setStatus("無法開啟「" + toLoad[i].name + "」。請改用 JPG 或 PNG 再試。");
         }
       }
       for (const p of added) library.push(p);
@@ -1252,13 +1347,26 @@
         autoSelectAfterLoad(added);
         showAssignment();
       }
+      if (filterPair) setStatus(loadSummary(added.length, skipped));
+      else if (skipped) setStatus(loadSummary(added.length, skipped));
       return added;
     }
+    function loadSummary(kept, skipped) {
+      if (!kept && skipped) {
+        return "呢批相沒有可識別嘅 Whole view 或 Crown（已略過 " + skipped + " 張）。可喺左邊「略過嘅相片」加入所需嘅相。";
+      }
+      let msg = "已抽出 " + kept + " 張 Whole view／Crown";
+      if (skipped) msg += "，略過 " + skipped + " 張（Tag、基部、未識別等）。可喺左邊「略過嘅相片」加入。";
+      else msg += "。";
+      const e = editedPhotos().length;
+      const c = state.compareIds.length;
+      if (c) msg += "　而家對比 " + c + " 張。";
+      if (e) msg += "　" + e + " 張已加箭咀，可匯出。";
+      return msg;
+    }
     function autoSelectAfterLoad(added) {
-      const groups = groupList();
-      const complete = groups.find((g) => g.key !== "__none__" && groupComplete(g));
-      const withId = groups.find((g) => g.key !== "__none__");
-      const pick = complete || withId || groups[0];
+      const pick = firstIncompleteSet() || groupList().find((g) => g.key !== "__none__" && groupComplete(g)) ||
+        groupList().find((g) => g.key !== "__none__") || groupList()[0];
       if (pick) {
         applyGroup(pick);
         return;
@@ -1267,6 +1375,125 @@
         state.groupKey = added[0].treeId || "__none__";
         setCompareIds(added.slice(0, 2).map((p) => p.id), { silent: true });
       }
+    }
+    async function includeHeld(hid) {
+      const i = held.findIndex((h) => h.id === hid);
+      if (i < 0) return;
+      const item = held[i];
+      setStatus("正在加入「" + item.name + "」…");
+      try {
+        const photo = await makePhoto(item.file);
+        library.push(photo);
+        held.splice(i, 1);
+        showAssignment();
+        setStatus("已加入「" + photo.name + "」（" + (roleText(photo) || photo.role) + "）。可放去對比。");
+      } catch (err) {
+        console.error(err);
+        setStatus("無法開啟「" + item.name + "」。請改用 JPG 或 PNG 再試。");
+      }
+    }
+    function renderHeldBox() {
+      const box = $("heldBox");
+      if (!held.length) { box.hidden = true; box.innerHTML = ""; return; }
+      box.hidden = false;
+      box.innerHTML = "";
+      const head = document.createElement("div");
+      head.className = "held-head";
+      const lab = document.createElement("span");
+      lab.textContent = "略過嘅相片 " + held.length + " 張（非 Whole view／Crown）";
+      const tog = document.createElement("button");
+      tog.type = "button";
+      tog.className = "small";
+      tog.textContent = state.showHeld ? "收起" : "檢視";
+      tog.addEventListener("click", () => { state.showHeld = !state.showHeld; renderHeldBox(); });
+      head.appendChild(lab); head.appendChild(tog);
+      box.appendChild(head);
+      if (!state.showHeld) return;
+      const list = document.createElement("div");
+      list.className = "held-list";
+      for (const h of held) {
+        const row = document.createElement("div");
+        row.className = "held-item";
+        const n = document.createElement("div");
+        n.className = "hn";
+        n.textContent = (h.parsed && h.parsed.treeId ? h.parsed.treeId + " " : "") + h.name;
+        n.title = h.name;
+        const r = document.createElement("div");
+        r.className = "hr";
+        r.textContent = h.roleLabel || "其他";
+        const add = document.createElement("button");
+        add.type = "button";
+        add.className = "small";
+        add.textContent = "加入";
+        add.addEventListener("click", () => includeHeld(h.id));
+        row.appendChild(n); row.appendChild(r); row.appendChild(add);
+        list.appendChild(row);
+      }
+      box.appendChild(list);
+    }
+    function syncFinishUI() {
+      const g = currentGroup();
+      const can = !!(g && g.key && g.key !== "__none__" && library.length);
+      const done = can && doneKeys.has(g.key);
+      [["btnFinish", "btnFinishRail"], ["btnUnfinish", "btnUnfinishRail"]].forEach(() => {});
+      for (const id of ["btnFinish", "btnFinishRail"]) {
+        const b = $(id);
+        if (!b) continue;
+        b.disabled = !can || done;
+        b.textContent = done ? "已完成呢組" : "完成呢組";
+      }
+      for (const id of ["btnUnfinish", "btnUnfinishRail"]) {
+        const b = $(id);
+        if (!b) continue;
+        b.hidden = !done;
+      }
+    }
+    async function completeCurrentSet() {
+      const g = currentGroup();
+      if (!g || g.key === "__none__") {
+        setStatus("請先選一組有樹編號嘅 Whole view／Crown。");
+        return;
+      }
+      const key = g.key;
+      const edited = photosForKey(key).filter((p) => p.arrows && p.arrows.length);
+      const unsaved = edited.filter(photoHasUnsavedEdits);
+      let exported = null;
+      if (unsaved.length) {
+        exported = await exportEdited(unsaved, { fromComplete: true });
+        if (!exported.ok) {
+          if (exported.aborted) setStatus("未有匯出，所以尚未標記完成。請再試「完成呢組」。");
+          return;
+        }
+      }
+      doneKeys.add(key);
+      const next = nextIncompleteSet(key);
+      let msg;
+      const title = g.treeId || key;
+      if (exported && exported.ok) {
+        const via = exported.via === "dir" && outputDir ? ("已存入「" + outputDir.name + "」") : "已下載";
+        msg = "已完成「" + title + "」，" + via + " " + exported.names.join("、") + "。";
+      } else if (edited.length) {
+        msg = "已完成「" + title + "」（已改相片早前已匯出）。";
+      } else {
+        msg = "已完成「" + title + "」，呢組沒有已改相片要匯出。";
+      }
+      if (next && next.key !== key) {
+        applyGroup(next);
+        msg += "已前往下一組「" + (next.treeId || next.key) + "」。";
+      } else {
+        renderLibraryUI();
+        syncFinishUI();
+        msg += "全部組已經完成。";
+      }
+      setStatus(msg);
+    }
+    function uncompleteCurrentSet() {
+      const g = currentGroup();
+      if (!g) return;
+      doneKeys.delete(g.key);
+      renderLibraryUI();
+      syncFinishUI();
+      setStatus("已取消「" + (g.treeId || g.key) + "」嘅完成標記，可以繼續改箭咀。改完再撳「完成呢組」會匯出新改動。");
     }
 
     function pinchDistance(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
@@ -1677,11 +1904,11 @@
         else out.toBlob((b) => resolve(b), "image/jpeg", 0.92);
       });
     }
-    async function exportEdited() {
-      const list = editedPhotos();
+    async function exportEdited(list, opts) {
+      list = (list && list.length) ? list : editedPhotos();
       if (!list.length) {
-        setStatus("尚未喺樹冠相片加箭咀，沒有已改相片可匯出。");
-        return;
+        if (!(opts && opts.fromComplete)) setStatus("尚未喺樹冠相片加箭咀，沒有已改相片可匯出。");
+        return { ok: false, empty: true };
       }
       if (folderPickerSupported() && !outputDir) {
         try { await pickOutputDir(); } catch (err) {
@@ -1692,9 +1919,10 @@
       const items = [];
       for (const p of list) {
         const blob = await renderEditedBlob(p);
-        if (!blob) { setStatus("匯出「" + p.name + "」失敗，請再試。"); return; }
+        if (!blob) { setStatus("匯出「" + p.name + "」失敗，請再試。"); return { ok: false }; }
         items.push({ photo: p, blob, name: exportNameFor(p, used) });
       }
+      const markSaved = () => { for (const it of items) it.photo.exportedRev = arrowRev(it.photo); };
       if (outputDir) {
         const ok = [];
         try {
@@ -1702,39 +1930,46 @@
             await writeToDir(outputDir, it.blob, it.name);
             ok.push(it.name);
           }
+          markSaved();
           setStatus("已把 " + ok.length + " 張已改相片存入「" + outputDir.name + "」：" + ok.join("、") + "。原檔不會被改動。");
-          return;
+          return { ok: true, names: ok, via: "dir" };
         } catch (err) {
-          if (err && err.name === "AbortError") return;
+          if (err && err.name === "AbortError") return { ok: false, aborted: true };
           setStatus("未能寫入資料夾，改為下載。" + (err && err.message ? "（" + err.message + "）" : ""));
         }
       }
       if (items.length === 1) {
         downloadBlob(items[0].blob, items[0].name);
+        markSaved();
         const hint = folderPickerSupported()
           ? "如要直接存入資料夾，請先撳「揀輸出資料夾」。"
           : "此瀏覽器／iPad Safari 通常不能直接揀資料夾，所以改為下載。";
         setStatus("已下載已改相片「" + items[0].name + "」（原圖解像度，箭咀已畫上）。" + hint);
-        return;
+        return { ok: true, names: [items[0].name], via: "download" };
       }
       const entries = [];
       for (const it of items) {
         entries.push({ name: it.name, data: new Uint8Array(await it.blob.arrayBuffer()) });
       }
       downloadBlob(buildZip(entries), "edited-photos.zip");
+      markSaved();
       const hint = folderPickerSupported()
         ? "如要直接存入資料夾，請先撳「揀輸出資料夾」。"
         : "此瀏覽器／iPad Safari 通常不能直接揀資料夾，所以改為下載 ZIP。";
       setStatus("已下載 " + items.length + " 張已改相片（ZIP）。" + hint);
+      return { ok: true, names: items.map((it) => it.name), via: "zip" };
     }
     function clearLibrary() {
-      if (!library.length) return;
+      if (!library.length && !held.length) return;
       if (!window.confirm("清除全部已載入相片同箭咀？此操作不能還原。")) return;
       library.splice(0, library.length);
+      held.splice(0, held.length);
+      doneKeys.clear();
       state.compareIds = [];
       state.groupKey = state.selectedId = state.arrowPhotoId = null;
       state.mode = "same";
       state.addMode = false;
+      state.showHeld = false;
       showAssignment();
       setStatus("已清除全部相片。相片只留在此裝置，未匯出嘅改動已經唔見。");
     }
@@ -1826,6 +2061,10 @@
       $("btnPrev").addEventListener("click", () => stepGroup(-1));
       $("btnNext").addEventListener("click", () => stepGroup(1));
       $("btnSwap").addEventListener("click", swapSides);
+      $("btnFinish").addEventListener("click", () => { completeCurrentSet().catch((err) => { console.error(err); setStatus("完成呢組時出錯，請再試。"); }); });
+      $("btnFinishRail").addEventListener("click", () => { completeCurrentSet().catch((err) => { console.error(err); setStatus("完成呢組時出錯，請再試。"); }); });
+      $("btnUnfinish").addEventListener("click", uncompleteCurrentSet);
+      $("btnUnfinishRail").addEventListener("click", uncompleteCurrentSet);
       $("btnNear").addEventListener("click", () => {
         const g = currentGroup() || numberedGroups()[0];
         if (!g) { setStatus("請先載入有編號嘅相片。"); return; }
@@ -1949,7 +2188,7 @@
     $("split1").hidden = true;
     syncAnnUI();
     drawAll();
-    setStatus("相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號自動配對。左邊列表揀相，最多同時對比 3 張；可拖分隔線調欄寬。");
+    setStatus("相片只留在此裝置，唔會上傳。一次載入會自動只抽出 Whole view 同 Crown。撳「完成呢組」會匯出呢組已改樹冠並前往下一組。");
   })();
   </script>
 </body>

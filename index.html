@@ -6,10 +6,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
-  <meta name="description" content="兩張相平排：左邊整棵樹 Whole view，右邊樹冠 Crown。可喺樹冠相片加可調箭咀，兩張相都可以放大移動。相片只留在此裝置。" />
+  <meta name="description" content="一次載入多張相，按樹編號配對整棵樹與樹冠，可同相近號碼對比。只可喺樹冠相加箭咀；匯出已改相片，可揀資料夾儲存。相片只留在此裝置。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
   <title>整棵樹與樹冠</title>
   <style>
+
     :root {
       --bg: #161719;
       --panel: #222426;
@@ -21,7 +22,6 @@
       --accent-dim: rgba(255, 140, 0, .18);
       --ok: #3dba7a;
       --danger: #e05757;
-      --shadow: 0 10px 28px rgba(0,0,0,.35);
       --safe-l: max(12px, env(safe-area-inset-left));
       --safe-r: max(12px, env(safe-area-inset-right));
       --safe-t: max(8px, env(safe-area-inset-top));
@@ -29,269 +29,133 @@
     }
     * { box-sizing: border-box; }
     html, body {
-      margin: 0;
-      height: 100%;
-      height: 100dvh;
-      background: var(--bg);
-      color: var(--text);
+      margin: 0; height: 100%; height: 100dvh;
+      background: var(--bg); color: var(--text);
       font: 14px/1.45 "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
-      user-select: none;
-      overflow: hidden;
+      user-select: none; overflow: hidden;
     }
     button, input, select, textarea { font: inherit; color: inherit; }
     input, textarea, select { user-select: text; }
     button {
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 8px 12px;
-      min-height: 44px;
-      cursor: pointer;
-      touch-action: manipulation;
+      background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+      padding: 8px 12px; min-height: 44px; cursor: pointer; touch-action: manipulation;
     }
     button:hover { border-color: #666; background: #32363a; }
-    button.primary {
-      background: var(--accent);
-      border-color: #ff9f2b;
-      color: #1a1106;
-      font-weight: 700;
-    }
+    button.primary { background: var(--accent); border-color: #ff9f2b; color: #1a1106; font-weight: 700; }
     button.primary:hover { filter: brightness(1.06); }
     button:disabled { opacity: .45; cursor: default; }
-    button.tool-on {
-      background: var(--accent);
-      border-color: #ff9f2b;
-      color: #1a1106;
-      font-weight: 700;
-    }
-    button.danger {
-      background: #4a2323;
-      border-color: #7a3a3a;
-      color: #ffd0d0;
-    }
+    button.tool-on { background: var(--accent); border-color: #ff9f2b; color: #1a1106; font-weight: 700; }
+    button.danger { background: #4a2323; border-color: #7a3a3a; color: #ffd0d0; }
     button.danger:hover { background: #5a2a2a; }
-    button.icon {
-      min-width: 44px;
-      padding: 8px 10px;
-      font-weight: 700;
-      letter-spacing: 0;
+    button.icon { min-width: 44px; padding: 8px 10px; font-weight: 700; }
+    button.small { min-height: 36px; padding: 5px 8px; font-size: 12px; }
+    input[type="range"] { accent-color: var(--accent); height: 32px; min-width: 80px; flex: 1; }
+    select, input[type="text"] {
+      background: #1a1c1e; border: 1px solid var(--line); border-radius: 6px;
+      padding: 6px 8px; outline: none; min-height: 40px;
     }
-    input[type="text"], input[type="number"], select {
-      background: #1a1c1e;
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 6px 8px;
-      outline: none;
-      min-height: 40px;
-    }
-    input[type="text"]:focus, select:focus, input[type="range"]:focus { border-color: var(--accent); }
-    input[type="range"] {
-      accent-color: var(--accent);
-      height: 32px;
-      min-width: 80px;
-      flex: 1;
-    }
-    .app {
-      height: 100%;
-      display: grid;
-      grid-template-rows: auto auto 1fr auto;
-    }
+    .app { height: 100%; display: grid; grid-template-rows: auto auto auto 1fr auto; }
+    .app.no-lib { grid-template-rows: auto auto 1fr auto; }
     header {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px 10px;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
       padding: var(--safe-t) var(--safe-r) 8px var(--safe-l);
-      background: var(--panel);
-      border-bottom: 1px solid var(--line);
+      background: var(--panel); border-bottom: 1px solid var(--line);
     }
-    .logo {
-      font-weight: 800;
-      letter-spacing: .04em;
-      color: var(--accent);
-      margin-right: 2px;
-      font-size: 16px;
-    }
-    .ver {
-      color: var(--muted);
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-      margin-right: 6px;
-    }
-    .tagline {
-      color: var(--muted);
-      font-size: 12px;
-      flex: 1 1 160px;
-      min-width: 0;
-    }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-left: auto;
-      align-items: center;
-    }
+    .logo { font-weight: 800; letter-spacing: .04em; color: var(--accent); font-size: 16px; }
+    .ver { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; margin-right: 4px; }
+    .tagline { color: var(--muted); font-size: 12px; flex: 1 1 140px; min-width: 0; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: center; }
+    .out-dir { color: var(--muted); font-size: 12px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .out-dir.set { color: var(--ok); }
     .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
       padding: 8px var(--safe-r) 8px var(--safe-l);
-      background: #1b1d1f;
-      border-bottom: 1px solid var(--line);
+      background: #1b1d1f; border-bottom: 1px solid var(--line);
     }
     .toolbar .group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 6px 8px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px;
     }
     .toolbar h3 {
-      margin: 0 4px 0 0;
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 650;
-      letter-spacing: .04em;
-      white-space: nowrap;
+      margin: 0 4px 0 0; font-size: 12px; color: var(--muted); font-weight: 650;
+      letter-spacing: .04em; white-space: nowrap;
     }
-    .ctrl {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 140px;
-      flex: 1 1 160px;
+    .ctrl { display: flex; align-items: center; gap: 6px; min-width: 140px; flex: 1 1 160px; }
+    .ctrl label { color: var(--muted); font-size: 12px; flex: none; white-space: nowrap; }
+    .ctrl .val { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 3.2em; }
+    .nav-panel {
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 6px var(--safe-r) 8px var(--safe-l);
+      background: var(--panel); border-bottom: 1px solid var(--line);
     }
-    .ctrl label {
-      color: var(--muted);
-      font-size: 12px;
-      flex: none;
-      white-space: nowrap;
+    .nav-panel[hidden] { display: none !important; }
+    .nav-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .nav-now { font-weight: 700; min-width: 0; flex: 1 1 120px; }
+    .nav-now small { color: var(--muted); font-weight: 600; margin-left: 6px; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 0 4px; }
+    .chip {
+      flex: none; min-height: 40px; padding: 6px 12px; border-radius: 20px;
+      border: 1px solid var(--line); background: var(--panel-2); font-weight: 650; white-space: nowrap;
     }
-    .ctrl .val {
-      color: var(--muted);
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      min-width: 3.2em;
+    .chip.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+    .chip.ok { box-shadow: inset 0 -3px 0 var(--ok); }
+    .chip.miss { color: var(--muted); }
+    .suggest {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      background: #3a2a12; border: 1px solid #7a5a20; color: #ffd080;
+      border-radius: 8px; padding: 8px 10px; font-size: 13px;
     }
-    .panes {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      min-height: 0;
-      min-width: 0;
+    .suggest[hidden] { display: none !important; }
+    .photos-strip { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 0; }
+    .photo-card {
+      flex: none; width: 104px; background: var(--panel-2); border: 1px solid var(--line);
+      border-radius: 8px; padding: 4px; text-align: center;
     }
-    .pane {
-      display: grid;
-      grid-template-rows: auto 1fr;
-      min-width: 0;
-      min-height: 0;
-      border-right: 1px solid var(--line);
+    .photo-card.in-left { border-color: #6b8ecf; }
+    .photo-card.in-right { border-color: var(--accent); }
+    .photo-card canvas { width: 96px; height: 64px; display: block; border-radius: 5px; background: #111; }
+    .photo-card .meta {
+      color: var(--muted); font-size: 11px; line-height: 1.3; margin: 4px 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .photo-card .meta b { color: var(--text); font-weight: 650; }
+    .photo-card .acts { display: flex; gap: 4px; }
+    .photo-card .acts button { flex: 1; min-height: 32px; padding: 4px 0; font-size: 11px; }
+    .panes { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; min-width: 0; }
+    .pane { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
     .pane:last-child { border-right: 0; }
     .pane-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 8px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--line);
-      min-height: 52px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 52px;
     }
-    .pane-title {
-      font-weight: 700;
-      font-size: 13px;
-      margin-right: 4px;
-    }
-    .pane-title small {
-      color: var(--muted);
-      font-weight: 600;
-      margin-left: 4px;
-    }
-    .fname {
-      color: var(--muted);
-      font-size: 12px;
-      min-width: 0;
-      flex: 1 1 80px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .zoom-tools {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin-left: auto;
-    }
-    .zoom-label {
-      color: var(--muted);
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      min-width: 3.6em;
-      text-align: right;
-    }
+    .pane-title { font-weight: 700; font-size: 13px; margin-right: 4px; }
+    .pane-title small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+    .fname { color: var(--muted); font-size: 12px; min-width: 0; flex: 1 1 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .zoom-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+    .zoom-label { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 3.6em; text-align: right; }
     .pane-stage {
-      position: relative;
-      min-width: 0;
-      min-height: 0;
+      position: relative; min-width: 0; min-height: 0;
       background: radial-gradient(circle at top, #2a2c2e, #141516 55%);
-      overflow: hidden;
-      touch-action: none;
+      overflow: hidden; touch-action: none;
     }
     .pane-stage.dragover { outline: 2px solid var(--accent); outline-offset: -2px; background: #2a2418; }
-    .pane-stage canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      touch-action: none;
-      cursor: grab;
-    }
+    .pane-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
     .pane-stage.add-mode canvas { cursor: crosshair; }
     .pane-stage.panning canvas { cursor: grabbing; }
     .hint {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      color: var(--muted);
-      pointer-events: none;
-      padding: 24px;
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      text-align: center; color: var(--muted); pointer-events: none; padding: 24px;
     }
     .hint[hidden] { display: none !important; }
     .hint strong { color: var(--text); display: block; font-size: 17px; margin-bottom: 8px; }
     footer {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px 12px;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
       padding: 6px var(--safe-r) var(--safe-b) var(--safe-l);
-      background: var(--panel);
-      border-top: 1px solid var(--line);
-      color: var(--muted);
-      font-size: 12px;
+      background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px;
     }
-    kbd {
-      background: #111;
-      border: 1px solid #444;
-      border-bottom-width: 2px;
-      border-radius: 4px;
-      padding: 0 5px;
-      color: #ddd;
-      font-size: 11px;
-    }
+    kbd { background: #111; border: 1px solid #444; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: #ddd; font-size: 11px; }
     .help-wide { display: inline; }
-    @media (max-width: 720px) {
-      .help-wide { display: none; }
-      .tagline { display: none; }
-    }
-    /* Prefer side-by-side; stack only when truly too narrow (phones, not iPad mini). */
+    @media (max-width: 720px) { .help-wide { display: none; } .tagline { display: none; } }
     @media (max-width: 560px) {
       .panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
       .pane { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -299,28 +163,34 @@
     }
   </style>
 </head>
+
 <body>
-  <div class="app" id="app">
+  <div class="app no-lib" id="app">
     <header>
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.0.0">版本 1.0.0</span>
-      <div class="tagline">左邊整棵樹（Whole view），右邊樹冠（Crown）。可喺樹冠加箭咀，兩張相都可以放大。</div>
+      <span class="ver" id="appVersion" title="版本 1.1.0">版本 1.1.0</span>
+      <div class="tagline">一次載入多張相，按編號配對；可喺樹冠加箭咀。只匯出已改相片。</div>
       <div class="header-actions">
+        <div class="out-dir" id="outDirLabel">尚未揀輸出資料夾</div>
+        <button type="button" id="btnPickOut" hidden>揀輸出資料夾</button>
         <button type="button" id="btnUndo" disabled title="Ctrl+Z">上一步</button>
         <button type="button" id="btnRedo" disabled title="Ctrl+Y">重做</button>
-        <button type="button" id="btnExport" class="primary">匯出並排相片</button>
+        <button type="button" id="btnExport" class="primary">匯出已改相片</button>
       </div>
     </header>
     <div class="toolbar">
       <div class="group">
         <h3>載入相片</h3>
+        <button type="button" id="btnOpenMany" class="primary">一次載入多張</button>
+        <button type="button" id="btnOpenFolder">開啟資料夾</button>
         <button type="button" id="btnOpenWhole">開啟 Whole view</button>
         <button type="button" id="btnOpenCrown">開啟 Crown</button>
+        <button type="button" id="btnClearLib" class="danger" disabled>清除全部相片</button>
       </div>
       <div class="group" style="flex:1">
         <h3>樹冠箭咀</h3>
         <button type="button" id="btnAddArrow">加箭咀</button>
-        <button type="button" id="btnPlaceArrow" disabled title="喺而家睇緊嘅位置放入一支水平箭咀，之後可以拉白點改方向同長度">放入一支</button>
+        <button type="button" id="btnPlaceArrow" disabled>放入一支</button>
         <button type="button" id="btnDelArrow" class="danger" disabled>刪除選取</button>
         <button type="button" id="btnClearArrows" class="danger" disabled>清除全部</button>
         <div class="ctrl" style="max-width:240px">
@@ -345,6 +215,18 @@
         </div>
       </div>
     </div>
+    <div class="nav-panel" id="navPanel" hidden>
+      <div class="nav-row">
+        <button type="button" id="btnPrev" class="icon" title="上一號" aria-label="上一號">◀</button>
+        <button type="button" id="btnNext" class="icon" title="下一號" aria-label="下一號">▶</button>
+        <div class="nav-now" id="navNow">尚未選編號</div>
+        <button type="button" id="btnSwap" disabled>對調左右</button>
+        <button type="button" id="btnNear">同下一號對比</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="suggest" id="suggest" hidden></div>
+      <div class="photos-strip" id="photoStrip"></div>
+    </div>
     <div class="panes">
       <section class="pane" id="paneWhole">
         <div class="pane-bar">
@@ -363,7 +245,7 @@
           <div class="hint" id="hintWhole">
             <div>
               <strong>載入整棵樹相片</strong>
-              撳「開啟 Whole view」，或把相片拖入呢度。<br />可用雙指開合、按鈕或滾輪放大，放大後可拖移。
+              撳「一次載入多張」或把一堆相拖入頁面，亦可單獨「開啟 Whole view」。<br />可用雙指開合、按鈕或滾輪放大，放大後可拖移。
             </div>
           </div>
         </div>
@@ -385,27 +267,29 @@
           <div class="hint" id="hintCrown">
             <div>
               <strong>載入樹冠相片</strong>
-              撳「開啟 Crown」，或把相片拖入呢度。<br />喺呢張相加箭咀：撳「加箭咀」後拖曳繪畫，拉白點可改方向、長度。
+              一次載入後會按檔名編號自動配對。只可以喺呢邊加箭咀；匯出時只會輸出已加箭咀嘅原相。
             </div>
           </div>
         </div>
       </section>
     </div>
     <footer>
-      <div id="status">相片只留在此裝置，唔會上傳。尚未載入相片。</div>
+      <div id="status">相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號配對。</div>
       <div class="help-wide">
-        雙指開合放大 · 拖移相片 · 樹冠可加箭咀 · 拉白點改方向同長度
+        雙指開合放大 · 上一號／下一號切換 · 樹冠可加箭咀
         · <kbd>Delete</kbd> 刪除選取
         · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步
       </div>
     </footer>
   </div>
+  <input type="file" id="fileMany" accept="image/*" multiple hidden />
+  <input type="file" id="fileFolder" accept="image/*" webkitdirectory directory multiple hidden />
   <input type="file" id="fileWhole" accept="image/*" hidden />
   <input type="file" id="fileCrown" accept="image/*" hidden />
-
   <script>
+
   (function () {
-    const VERSION = "1.0.0";
+    const VERSION = "1.1.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -413,119 +297,231 @@
 
     function makeSlot(id, viewId, stageId, nameId, zoomId) {
       return {
-        id,
-        name: "",
-        src: null,
-        w: 0,
-        h: 0,
-        scale: 1,
-        panX: 0,
-        panY: 0,
-        fitScale: 1,
-        view: $(viewId),
-        stage: $(stageId),
-        nameEl: $(nameId),
-        zoomEl: $(zoomId),
-        pointers: new Map(),
-        pinch: null,
-        drag: null,
-        lastTap: null,
+        id, name: "", photoId: null, src: null, w: 0, h: 0,
+        scale: 1, panX: 0, panY: 0, fitScale: 1,
+        view: $(viewId), stage: $(stageId), nameEl: $(nameId), zoomEl: $(zoomId),
+        pointers: new Map(), pinch: null, drag: null, lastTap: null,
       };
     }
-
     const slots = {
       whole: makeSlot("whole", "viewWhole", "stageWhole", "nameWhole", "zoomWhole"),
       crown: makeSlot("crown", "viewCrown", "stageCrown", "nameCrown", "zoomCrown"),
     };
-
-    const state = {
-      arrows: [],
-      selectedId: null,
-      addMode: false,
-      size: 16,
-      color: "#e53935",
-      seq: 1,
-      undo: [],
-      redo: [],
-    };
+    const library = [];
+    const state = { leftId: null, rightId: null, groupKey: null, mode: "same", addMode: false, size: 16, color: "#e53935", selectedId: null };
+    let outputDir = null;
+    let photoSeq = 1;
 
     function setStatus(msg) { $("status").textContent = msg; }
-
     function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 
-    function hexToRgb(hex) {
-      const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
-      if (!m) return [229, 57, 53];
-      const n = parseInt(m[1], 16);
-      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    function stripNameExt(s) {
+      s = String(s || "").replace(/\\/g, "/").split("/").pop() || "";
+      s = s.replace(/[\u2010\u2011\u2012\u2013\u2014\u2212]/g, "-");
+      return s.replace(/(\.[A-Za-z0-9]{1,5})+$/i, "");
     }
+    function originalFileName(path) {
+      return String(path || "").replace(/\\/g, "/").split("/").pop() || "photo.jpg";
+    }
+    function normRoleText(s) {
+      return String(s || "")
+        .replace(/\s*[\(（]\s*\d+\s*[\)）]\s*$/u, "")
+        .replace(/[_\-\/]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+    function detectRole(rest) {
+      const raw = String(rest || "").trim();
+      const r = normRoleText(raw).toUpperCase();
+      const glued = r.replace(/\s+/g, "");
+      if (!r) return { role: "unknown", label: "" };
+      if (r === "TAG" || r === "標籤" || r === "吊牌") return { role: "other", label: "Tag" };
+      if (r === "TRUNK BASE" || glued === "TRUNKBASE" || r === "樹幹基部" || r === "基部") return { role: "other", label: "Trunk base" };
+      if (r === "WHOLE VIEW" || glued === "WHOLEVIEW" || r === "WHOLE" || r === "WV" || r === "W VIEW" ||
+          r === "整棵" || r === "整棵樹" || r === "全株" || r === "全景") {
+        return { role: "whole", label: "Whole view" };
+      }
+      if (r === "CROWN" || r === "CW" || r === "樹冠") return { role: "crown", label: "Crown" };
+      if (/整棵|WHOLE\s*VIEW|WHOLEVIEW/.test(r) && !/WILT/.test(r)) return { role: "whole", label: raw || "Whole view" };
+      if (/(^|\s)(CROWN|樹冠)(\s|$)/.test(r) || glued === "CROWN") return { role: "crown", label: raw || "Crown" };
+      return { role: "other", label: raw };
+    }
+    function parsePhotoName(filename) {
+      const base = originalFileName(filename);
+      const stem = stripNameExt(base);
+      let prefix = "", num = null, letter = "", id = "", rest = stem;
+      let m;
+      m = stem.match(/^((?:[A-Za-z]{1,8}\d?)-T)(\d+)(?:([A-Za-z])(?=$|[_\-\s]|（|\())?/i);
+      if (m) {
+        prefix = m[1].toUpperCase();
+        num = parseInt(m[2], 10);
+        letter = (m[3] || "").toLowerCase();
+        id = prefix + m[2] + (m[3] || "").toUpperCase();
+        rest = stem.slice(m[0].length);
+      } else if ((m = stem.match(/^(TE)(\d+)(?=($|[_\-\s]|[A-Z]|（|\())/i))) {
+        prefix = "TE";
+        num = parseInt(m[2], 10);
+        id = "TE" + m[2].padStart(Math.max(3, m[2].length), "0");
+        rest = stem.slice(m[0].length);
+      } else if ((m = stem.match(/^(AT)[\s_\-]*(\d+)(?=($|[_\-\s]|[A-Z]|（|\())/i))) {
+        prefix = "AT";
+        num = parseInt(m[2], 10);
+        id = "AT" + m[2];
+        rest = stem.slice(m[0].length);
+      } else if ((m = stem.match(/^T[\s_\-]*(\d+)(?:([A-Za-z])(?=$|[_\-\s]|（|\())?/i))) {
+        prefix = "T";
+        num = parseInt(m[1], 10);
+        letter = (m[2] || "").toLowerCase();
+        id = "T" + m[1] + (m[2] || "").toUpperCase();
+        rest = stem.slice(m[0].length);
+      } else if ((m = stem.match(/^(\d+)(?:([A-Za-z])(?=$|[_\-\s]|（|\())?(?=($|[_\-\s]|（|\())/))) {
+        prefix = "";
+        num = parseInt(m[1], 10);
+        letter = (m[2] || "").toLowerCase();
+        id = m[1] + (m[2] || "").toUpperCase();
+        rest = stem.slice(m[0].length);
+      } else if ((m = stem.match(/(?:^|[\s_\-])((?:[A-Za-z]{1,8}\d?-)?T)[\-_]?(\d+)(?:([A-Za-z])(?=$|[_\-\s]|（|\())?/i))) {
+        prefix = m[1].toUpperCase();
+        num = parseInt(m[2], 10);
+        letter = (m[3] || "").toLowerCase();
+        if (/^[A-Z0-9]+-T$/i.test(prefix)) id = prefix + m[2] + (m[3] || "").toUpperCase();
+        else if (prefix === "T") id = "T" + m[2] + (m[3] || "").toUpperCase();
+        else id = prefix + m[2] + (m[3] || "").toUpperCase();
+        rest = stem.slice(m.index + m[0].length);
+      }
+      const tail = rest.replace(/^[\s_\-]+/, "");
+      const role = id ? detectRole(tail) : { role: "unknown", label: "" };
+      return { treeId: id || null, treeNum: num, treeLetter: letter, treePrefix: prefix, role: role.role, roleLabel: role.label, rest: tail };
+    }
+    window.parsePhotoName = parsePhotoName;
 
+    function photoById(id) { return library.find((p) => p.id === id) || null; }
+    function leftPhoto() { return photoById(state.leftId); }
+    function rightPhoto() { return photoById(state.rightId); }
+    function groupList() {
+      const map = new Map();
+      for (const p of library) {
+        const key = p.treeId || "__none__";
+        if (!map.has(key)) map.set(key, { key, treeId: p.treeId, treeNum: p.treeNum, treeLetter: p.treeLetter, photos: [] });
+        map.get(key).photos.push(p);
+      }
+      return [...map.values()].sort((a, b) => {
+        if (a.key === "__none__") return 1;
+        if (b.key === "__none__") return -1;
+        const na = a.treeNum == null ? 1e12 : a.treeNum;
+        const nb = b.treeNum == null ? 1e12 : b.treeNum;
+        return na - nb || String(a.treeLetter || "").localeCompare(String(b.treeLetter || "")) ||
+          String(a.treeId).localeCompare(String(b.treeId), "en", { numeric: true });
+      });
+    }
+    function numberedGroups() { return groupList().filter((g) => g.key !== "__none__"); }
+    function groupByKey(key) { return groupList().find((g) => g.key === key) || null; }
+    function currentGroup() { return groupByKey(state.groupKey) || numberedGroups()[0] || groupList()[0] || null; }
+    function pickAutoSides(group) {
+      if (!group) return { left: null, right: null };
+      const photos = group.photos;
+      const wholes = photos.filter((p) => p.role === "whole");
+      const crowns = photos.filter((p) => p.role === "crown");
+      const unknown = photos.filter((p) => p.role === "unknown");
+      let left = wholes[0] || null;
+      let right = crowns[0] || null;
+      const unused = () => photos.filter((p) => p !== left && p !== right);
+      if (!left && !right) {
+        const pool = unknown.length ? unknown : photos;
+        if (pool.length >= 2) { left = pool[0]; right = pool[1]; }
+        else if (pool.length === 1) left = pool[0];
+      } else if (left && !right) {
+        const u = unused().find((p) => p.role === "unknown");
+        if (u) right = u;
+      } else if (!left && right) {
+        const u = unused().find((p) => p.role === "unknown") || unused().find((p) => p.role === "whole");
+        if (u) left = u;
+      }
+      return { left, right };
+    }
+    function groupComplete(group) {
+      const s = pickAutoSides(group);
+      return !!(s.left && s.right);
+    }
+    function suggestNearby(group, missing) {
+      if (!group || group.treeNum == null) return null;
+      const need = missing === "left" ? "whole" : "crown";
+      const others = numberedGroups().filter((g) => g.key !== group.key && g.treeNum != null);
+      others.sort((a, b) => {
+        const da = Math.abs(a.treeNum - group.treeNum);
+        const db = Math.abs(b.treeNum - group.treeNum);
+        if (da !== db) return da - db;
+        return (a.treeNum >= group.treeNum ? 0 : 1) - (b.treeNum >= group.treeNum ? 0 : 1);
+      });
+      for (const g of others) {
+        const cands = g.photos.filter((p) => p.role === need);
+        const pool = cands.length ? cands : g.photos.filter((p) => p.role === "unknown");
+        const fallback = pool.length ? pool : g.photos;
+        if (!fallback.length) continue;
+        return { group: g, photo: fallback[0], need };
+      }
+      return null;
+    }
+    function arrowHost() {
+      const p = rightPhoto();
+      if (!p) return null;
+      if (!Array.isArray(p.arrows)) p.arrows = [];
+      if (!Array.isArray(p.undo)) p.undo = [];
+      if (!Array.isArray(p.redo)) p.redo = [];
+      if (!p.seq) p.seq = 1;
+      return p;
+    }
+    function currentArrows() { const p = arrowHost(); return p ? p.arrows : []; }
     function selectedArrow() {
       if (!state.selectedId) return null;
-      return state.arrows.find((s) => s.id === state.selectedId) || null;
+      return currentArrows().find((s) => s.id === state.selectedId) || null;
     }
-
-    function cloneArrows(list) {
-      return JSON.parse(JSON.stringify(list || state.arrows));
-    }
-
     function snapshot() {
-      return JSON.stringify({ arrows: state.arrows, selectedId: state.selectedId, seq: state.seq });
+      const p = arrowHost();
+      if (!p) return "";
+      return JSON.stringify({ arrows: p.arrows, selectedId: state.selectedId, seq: p.seq });
     }
-
     function applySnapshot(raw) {
+      const p = arrowHost();
+      if (!p || !raw) return;
       const s = JSON.parse(raw);
-      state.arrows = s.arrows || [];
+      p.arrows = s.arrows || [];
       state.selectedId = s.selectedId || null;
-      if (s.seq) state.seq = Math.max(state.seq, s.seq);
+      if (s.seq) p.seq = Math.max(p.seq || 1, s.seq);
     }
-
+    function syncUndoUI() {
+      const p = arrowHost();
+      $("btnUndo").disabled = !(p && p.undo && p.undo.length);
+      $("btnRedo").disabled = !(p && p.redo && p.redo.length);
+    }
     function pushUndo() {
+      const p = arrowHost();
+      if (!p) return;
       const cur = snapshot();
-      if (state.undo.length && state.undo[state.undo.length - 1] === cur) return;
-      state.undo.push(cur);
-      if (state.undo.length > MAX_UNDO) state.undo.shift();
-      state.redo = [];
+      if (p.undo.length && p.undo[p.undo.length - 1] === cur) return;
+      p.undo.push(cur);
+      if (p.undo.length > MAX_UNDO) p.undo.shift();
+      p.redo = [];
       syncUndoUI();
     }
-
-    function withUndo(fn) {
-      pushUndo();
-      fn();
-      syncAnnUI();
-      drawPane(slots.crown);
-      syncUndoUI();
-    }
-
+    function withUndo(fn) { pushUndo(); fn(); syncAnnUI(); drawPane(slots.crown); syncUndoUI(); }
     function undo() {
-      if (!state.undo.length) return;
-      state.redo.push(snapshot());
-      applySnapshot(state.undo.pop());
-      syncAnnUI();
-      drawPane(slots.crown);
-      syncUndoUI();
+      const p = arrowHost();
+      if (!p || !p.undo.length) return;
+      p.redo.push(snapshot());
+      applySnapshot(p.undo.pop());
+      syncAnnUI(); drawPane(slots.crown); syncUndoUI();
       setStatus("已還原上一步");
     }
-
     function redo() {
-      if (!state.redo.length) return;
-      state.undo.push(snapshot());
-      applySnapshot(state.redo.pop());
-      syncAnnUI();
-      drawPane(slots.crown);
-      syncUndoUI();
+      const p = arrowHost();
+      if (!p || !p.redo.length) return;
+      p.undo.push(snapshot());
+      applySnapshot(p.redo.pop());
+      syncAnnUI(); drawPane(slots.crown); syncUndoUI();
       setStatus("已重做");
     }
-
-    function syncUndoUI() {
-      $("btnUndo").disabled = !state.undo.length;
-      $("btnRedo").disabled = !state.redo.length;
-    }
-
-    function arrowLen(ar) {
-      return Math.hypot(ar.x2 - ar.x1, ar.y2 - ar.y1);
-    }
-
+    function arrowLen(ar) { return Math.hypot(ar.x2 - ar.x1, ar.y2 - ar.y1); }
     function setArrowLen(ar, len) {
       const dx = ar.x2 - ar.x1, dy = ar.y2 - ar.y1;
       const cur = Math.hypot(dx, dy) || 1;
@@ -533,27 +529,15 @@
       ar.x2 = ar.x1 + (dx / cur) * n;
       ar.y2 = ar.y1 + (dy / cur) * n;
     }
+    function editedPhotos() { return library.filter((p) => p.arrows && p.arrows.length); }
 
-    function imgToView(slot, x, y) {
-      return [slot.panX + x * slot.scale, slot.panY + y * slot.scale];
-    }
-
-    function viewToImg(slot, x, y) {
-      return [(x - slot.panX) / slot.scale, (y - slot.panY) / slot.scale];
-    }
-
-    function xfOf(slot) {
-      return {
-        scale: slot.scale,
-        map(x, y) { return imgToView(slot, x, y); },
-      };
-    }
-
+    function imgToView(slot, x, y) { return [slot.panX + x * slot.scale, slot.panY + y * slot.scale]; }
+    function viewToImg(slot, x, y) { return [(x - slot.panX) / slot.scale, (y - slot.panY) / slot.scale]; }
+    function xfOf(slot) { return { scale: slot.scale, map(x, y) { return imgToView(slot, x, y); } }; }
     function zoomLimits(slot) {
       const fit = slot.fitScale || 1;
       return { min: fit * 0.4, max: Math.max(12, fit * 24) };
     }
-
     function zoomAt(slot, cx, cy, newScale) {
       if (!slot.src) return;
       const lim = zoomLimits(slot);
@@ -562,15 +546,10 @@
       slot.scale = newScale;
       slot.panX = cx - ix * slot.scale;
       slot.panY = cy - iy * slot.scale;
+      saveView(slot);
       drawPane(slot);
     }
-
-    function zoomBy(slot, factor) {
-      const cx = slot.view.clientWidth / 2;
-      const cy = slot.view.clientHeight / 2;
-      zoomAt(slot, cx, cy, slot.scale * factor);
-    }
-
+    function zoomBy(slot, factor) { zoomAt(slot, slot.view.clientWidth / 2, slot.view.clientHeight / 2, slot.scale * factor); }
     function computeFit(slot) {
       const pad = 16;
       const vw = Math.max(1, slot.view.clientWidth - pad * 2);
@@ -578,37 +557,34 @@
       if (!slot.w) return 1;
       return Math.min(vw / slot.w, vh / slot.h);
     }
-
     function fitSlot(slot) {
       if (!slot.src) return;
       slot.fitScale = computeFit(slot);
       slot.scale = slot.fitScale;
       slot.panX = (slot.view.clientWidth - slot.w * slot.scale) / 2;
       slot.panY = (slot.view.clientHeight - slot.h * slot.scale) / 2;
+      saveView(slot);
       drawPane(slot);
     }
-
     function zoom100(slot) {
       if (!slot.src) return;
-      const cx = slot.view.clientWidth / 2;
-      const cy = slot.view.clientHeight / 2;
-      zoomAt(slot, cx, cy, 1);
+      zoomAt(slot, slot.view.clientWidth / 2, slot.view.clientHeight / 2, 1);
     }
-
-    function zoomPercent(slot) {
-      if (!slot.src) return "—";
-      return Math.round(slot.scale * 100) + "%";
+    function zoomPercent(slot) { return slot.src ? Math.round(slot.scale * 100) + "%" : "—"; }
+    function updateZoomLabel(slot) { slot.zoomEl.textContent = zoomPercent(slot); }
+    function saveView(slot) {
+      const p = photoById(slot.photoId);
+      if (!p) return;
+      p.view = { scale: slot.scale, panX: slot.panX, panY: slot.panY, fitScale: slot.fitScale };
     }
-
-    function updateZoomLabel(slot) {
-      slot.zoomEl.textContent = zoomPercent(slot);
+    function restoreOrFit(slot) {
+      const p = photoById(slot.photoId);
+      slot.fitScale = computeFit(slot);
+      if (p && p.view && Math.abs((p.view.fitScale || 0) - slot.fitScale) < slot.fitScale * 0.2) {
+        slot.scale = p.view.scale; slot.panX = p.view.panX; slot.panY = p.view.panY;
+        drawPane(slot);
+      } else fitSlot(slot);
     }
-
-    function syncHint(slot) {
-      const hint = slot.id === "whole" ? $("hintWhole") : $("hintCrown");
-      hint.hidden = !!slot.src;
-    }
-
     function drawArrow(ctx, sh, xf) {
       const s = Math.max(1, sh.size * xf.scale);
       const [x1, y1] = xf.map(sh.x1, sh.y1);
@@ -620,270 +596,401 @@
       const headWid = Math.max(s * 2.2, 5);
       const bx = x2 - ux * headLen, by = y2 - uy * headLen;
       ctx.save();
-      ctx.strokeStyle = sh.color;
-      ctx.fillStyle = sh.color;
-      ctx.lineWidth = s;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
+      ctx.strokeStyle = sh.color; ctx.fillStyle = sh.color;
+      ctx.lineWidth = s; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(bx, by); ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(x2, y2);
       ctx.lineTo(bx - uy * headWid, by + ux * headWid);
       ctx.lineTo(bx + uy * headWid, by - ux * headWid);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      ctx.closePath(); ctx.fill(); ctx.restore();
     }
-
-    function arrowHandles(sh) {
-      return [
-        { name: "p1", x: sh.x1, y: sh.y1 },
-        { name: "p2", x: sh.x2, y: sh.y2 },
-      ];
-    }
-
+    function arrowHandles(sh) { return [{ name: "p1", x: sh.x1, y: sh.y1 }, { name: "p2", x: sh.x2, y: sh.y2 }]; }
     function drawHandles(ctx, sh, xf) {
       ctx.save();
       for (const h of arrowHandles(sh)) {
         const [x, y] = xf.map(h.x, h.y);
-        ctx.fillStyle = "#fff";
-        ctx.strokeStyle = "#111";
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(x - 6, y - 6, 12, 12);
-        ctx.strokeRect(x - 6, y - 6, 12, 12);
+        ctx.fillStyle = "#fff"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5;
+        ctx.fillRect(x - 6, y - 6, 12, 12); ctx.strokeRect(x - 6, y - 6, 12, 12);
       }
       ctx.restore();
     }
-
     function sizeView(slot) {
       const cv = slot.view;
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       const w = Math.max(1, Math.round(cv.clientWidth * dpr));
       const h = Math.max(1, Math.round(cv.clientHeight * dpr));
-      if (cv.width !== w || cv.height !== h) {
-        cv.width = w;
-        cv.height = h;
-        return true;
-      }
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; return true; }
       return false;
     }
-
     function drawPane(slot) {
-      const cv = slot.view;
-      const ctx = cv.getContext("2d");
+      const cv = slot.view, ctx = cv.getContext("2d");
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       sizeView(slot);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const cssW = cv.clientWidth;
-      const cssH = cv.clientHeight;
-      ctx.clearRect(0, 0, cssW, cssH);
-      if (!slot.src) {
-        updateZoomLabel(slot);
-        return;
-      }
+      ctx.clearRect(0, 0, cv.clientWidth, cv.clientHeight);
+      if (!slot.src) { updateZoomLabel(slot); return; }
       ctx.imageSmoothingEnabled = slot.scale < 4;
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(slot.src, slot.panX, slot.panY, slot.w * slot.scale, slot.h * slot.scale);
       if (slot.id === "crown") {
         const xf = xfOf(slot);
-        for (const ar of state.arrows) drawArrow(ctx, ar, xf);
+        for (const ar of currentArrows()) drawArrow(ctx, ar, xf);
         const sel = selectedArrow();
         if (sel) drawHandles(ctx, sel, xf);
       }
       updateZoomLabel(slot);
     }
-
-    function drawAll() {
-      drawPane(slots.whole);
-      drawPane(slots.crown);
-    }
-
+    function drawAll() { drawPane(slots.whole); drawPane(slots.crown); }
     function onPaneResize(slot) {
       if (!slot.src) { drawPane(slot); return; }
       const wasFit = Math.abs(slot.scale - slot.fitScale) < 0.04 * (slot.fitScale || 1);
-      const cx = slot.view.clientWidth / 2;
-      const cy = slot.view.clientHeight / 2;
+      const cx = slot.view.clientWidth / 2, cy = slot.view.clientHeight / 2;
       const [ix, iy] = viewToImg(slot, cx, cy);
       slot.fitScale = computeFit(slot);
-      if (wasFit) {
-        fitSlot(slot);
-      } else {
+      if (wasFit) fitSlot(slot);
+      else {
         slot.panX = cx - ix * slot.scale;
         slot.panY = cy - iy * slot.scale;
+        saveView(slot);
         drawPane(slot);
       }
     }
-
+    function isImageFile(file) {
+      if (!file) return false;
+      if (file.type && file.type.indexOf("image/") === 0) return true;
+      return /\.(jpe?g|png|gif|webp|heic|heif|bmp|tif|tiff)$/i.test(file.name || "");
+    }
     async function decodeImage(file) {
       if (typeof createImageBitmap === "function") {
-        try {
-          return await createImageBitmap(file, { imageOrientation: "from-image" });
-        } catch (err1) {
-          try { return await createImageBitmap(file); } catch (err2) { /* fall through */ }
-        }
+        try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+        catch (e1) { try { return await createImageBitmap(file); } catch (e2) {} }
       }
       const url = URL.createObjectURL(file);
       try {
-        const img = await new Promise((resolve, reject) => {
+        return await new Promise((resolve, reject) => {
           const el = new Image();
           el.onload = () => resolve(el);
           el.onerror = () => reject(new Error("無法解碼相片"));
           el.src = url;
         });
-        return img;
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      } finally { URL.revokeObjectURL(url); }
     }
-
     function bakeSource(img) {
-      const w = img.width || img.naturalWidth;
-      const h = img.height || img.naturalHeight;
+      const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
       const off = document.createElement("canvas");
-      off.width = w;
-      off.height = h;
-      const ctx = off.getContext("2d");
-      ctx.drawImage(img, 0, 0);
+      off.width = w; off.height = h;
+      off.getContext("2d").drawImage(img, 0, 0);
       if (img.close) try { img.close(); } catch (e) {}
       return off;
     }
-
-    async function loadInto(slot, file) {
-      if (!file) return;
-      setStatus("正在載入「" + (file.name || "相片") + "」…");
-      try {
-        const img = await decodeImage(file);
-        const src = bakeSource(img);
-        if (!src.width || !src.height) throw new Error("相片沒有有效尺寸");
-        slot.src = src;
-        slot.w = src.width;
-        slot.h = src.height;
-        slot.name = file.name || "相片";
-        slot.nameEl.textContent = slot.name + "  (" + slot.w + " × " + slot.h + ")";
-        slot.nameEl.title = slot.name;
-        if (slot.id === "crown") {
-          state.arrows = [];
-          state.selectedId = null;
-          state.undo = [];
-          state.redo = [];
-          syncUndoUI();
+    async function makePhoto(file) {
+      const img = await decodeImage(file);
+      const src = bakeSource(img);
+      if (!src.width || !src.height) throw new Error("相片沒有有效尺寸");
+      const parsed = parsePhotoName(file.name || "相片");
+      return {
+        id: "p" + (photoSeq++), name: originalFileName(file.name || "photo.jpg"),
+        src, w: src.width, h: src.height,
+        treeId: parsed.treeId, treeNum: parsed.treeNum, treeLetter: parsed.treeLetter, treePrefix: parsed.treePrefix,
+        role: parsed.role, roleLabel: parsed.roleLabel,
+        arrows: [], undo: [], redo: [], seq: 1, view: null,
+      };
+    }
+    async function addFiles(fileList, opts) {
+      const assign = opts && opts.assign;
+      const files = [...fileList].filter(isImageFile);
+      if (!files.length) { setStatus("沒有可以開啟嘅相片（請用 JPG 或 PNG；部分瀏覽器不支援 HEIC）。"); return []; }
+      const added = [];
+      for (let i = 0; i < files.length; i++) {
+        setStatus("正在載入 " + (i + 1) + " / " + files.length + "：「" + files[i].name + "」…");
+        try { added.push(await makePhoto(files[i])); }
+        catch (err) {
+          console.error(err);
+          setStatus("無法開啟「" + files[i].name + "」。請改用 JPG 或 PNG 再試。");
         }
-        syncHint(slot);
-        fitSlot(slot);
-        syncAnnUI();
-        statusReady();
-      } catch (err) {
-        console.error(err);
-        setStatus("無法開啟「" + (file.name || "檔案") + "」。請改用 JPG 或 PNG 再試（部分瀏覽器不支援 HEIC）。");
+      }
+      for (const p of added) library.push(p);
+      if (assign === "whole" && added.length) state.leftId = added[0].id;
+      if (assign === "crown" && added.length) { state.rightId = added[0].id; state.selectedId = null; }
+      if (!assign || assign === "auto") autoSelectAfterLoad(added);
+      else if (added[0] && added[0].treeId) state.groupKey = added[0].treeId;
+      showAssignment();
+      return added;
+    }
+    function autoSelectAfterLoad(added) {
+      const groups = groupList();
+      const complete = groups.find((g) => g.key !== "__none__" && groupComplete(g));
+      const withId = groups.find((g) => g.key !== "__none__");
+      const pick = complete || withId || groups[0];
+      if (pick) applyGroup(pick, { keepMode: false });
+      else if (added && added.length) {
+        state.leftId = added[0].id;
+        state.rightId = added[1] ? added[1].id : null;
+        state.groupKey = added[0].treeId || "__none__";
       }
     }
-
-    function statusReady() {
-      const w = slots.whole.src ? "已載入整棵樹" : "未載入整棵樹";
-      const c = slots.crown.src ? "已載入樹冠" : "未載入樹冠";
-      const n = state.arrows.length;
-      const extra = slots.crown.src
-        ? (n ? "　樹冠已有 " + n + " 支箭咀。" : "　尚未加箭咀。")
-        : "";
-      setStatus("相片只留在此裝置，唔會上傳。" + w + "，" + c + "。" + extra);
+    function showPhotoInSlot(slot, photo) {
+      slot.photoId = photo ? photo.id : null;
+      if (!photo) {
+        slot.src = null; slot.w = 0; slot.h = 0; slot.name = "";
+        slot.nameEl.textContent = "尚未載入"; slot.nameEl.title = "";
+        (slot.id === "whole" ? $("hintWhole") : $("hintCrown")).hidden = false;
+        drawPane(slot);
+        return;
+      }
+      slot.src = photo.src; slot.w = photo.w; slot.h = photo.h; slot.name = photo.name;
+      const bits = [photo.name, photo.w + " × " + photo.h];
+      if (photo.treeId) bits.unshift(photo.treeId);
+      if (photo.roleLabel) bits.push(photo.roleLabel);
+      slot.nameEl.textContent = bits.join("  ·  ");
+      slot.nameEl.title = photo.name;
+      (slot.id === "whole" ? $("hintWhole") : $("hintCrown")).hidden = true;
+      restoreOrFit(slot);
     }
+    function applyGroup(group, opts) {
+      if (!group) return;
+      state.mode = (opts && opts.mode) || (opts && opts.keepMode ? state.mode : "same");
+      if (state.mode === "near") { applyNearbyFrom(group); return; }
+      state.groupKey = group.key;
+      const sides = pickAutoSides(group);
+      state.leftId = sides.left ? sides.left.id : null;
+      state.rightId = sides.right ? sides.right.id : null;
+      state.selectedId = null;
+      showAssignment();
+    }
+    function applyNearbyFrom(group) {
+      const list = numberedGroups();
+      if (!list.length) return;
+      let i = Math.max(0, list.findIndex((g) => g.key === (group && group.key)));
+      if (i < 0) i = 0;
+      const a = list[i];
+      const b = list[i + 1] || list[i - 1] || a;
+      state.mode = "near";
+      state.groupKey = a.key;
+      const sa = pickAutoSides(a);
+      const sb = pickAutoSides(b);
+      const left = sa.left || sa.right || a.photos[0] || null;
+      let right = null;
+      if (b !== a) right = sb.right || (sb.left && sb.left !== left ? sb.left : null) || b.photos.find((p) => p !== left) || b.photos[0] || null;
+      state.leftId = left ? left.id : null;
+      state.rightId = right ? right.id : null;
+      state.selectedId = null;
+      showAssignment();
+    }
+    function showAssignment() {
+      showPhotoInSlot(slots.whole, leftPhoto());
+      showPhotoInSlot(slots.crown, rightPhoto());
+      renderLibraryUI();
+      syncAnnUI();
+      syncUndoUI();
+      statusReady();
+    }
+    function assignToSide(photo, side) {
+      if (!photo) return;
+      if (side === "left") {
+        if (state.rightId === photo.id) state.rightId = state.leftId;
+        state.leftId = photo.id;
+      } else {
+        if (state.leftId === photo.id) state.leftId = state.rightId;
+        state.rightId = photo.id;
+        state.selectedId = null;
+      }
+      if (photo.treeId) state.groupKey = photo.treeId;
+      showAssignment();
+    }
+    function swapSides() {
+      const a = state.leftId;
+      state.leftId = state.rightId;
+      state.rightId = a;
+      state.selectedId = null;
+      showAssignment();
+    }
+    function stepGroup(dir) {
+      const list = state.mode === "near" ? numberedGroups() : groupList();
+      if (!list.length) return;
+      let i = list.findIndex((g) => g.key === state.groupKey);
+      if (i < 0) i = 0;
+      i = clamp(i + dir, 0, list.length - 1);
+      if (state.mode === "near") applyNearbyFrom(list[i]);
+      else applyGroup(list[i], { keepMode: true });
+    }
+    function roleText(p) { return p.roleLabel || (p.role === "unknown" ? "未標角度" : p.role); }
 
+    function renderLibraryUI() {
+      const has = library.length > 0;
+      $("app").classList.toggle("no-lib", !has);
+      $("navPanel").hidden = !has;
+      $("btnClearLib").disabled = !has;
+      if (!has) { $("chips").innerHTML = ""; $("photoStrip").innerHTML = ""; $("suggest").hidden = true; return; }
+      const groups = groupList();
+      const chips = $("chips");
+      chips.innerHTML = "";
+      for (const g of groups) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip";
+        const complete = g.key !== "__none__" && groupComplete(g);
+        btn.classList.add(complete ? "ok" : "miss");
+        if (g.key === state.groupKey) btn.classList.add("on");
+        btn.textContent = g.key === "__none__" ? ("未識別 " + g.photos.length) : (g.treeId + (complete ? "" : " ·" + g.photos.length));
+        btn.title = g.photos.map((p) => p.name).join("\n");
+        btn.addEventListener("click", () => applyGroup(g, { keepMode: false }));
+        chips.appendChild(btn);
+      }
+      const on = chips.querySelector(".chip.on");
+      if (on) on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+
+      const g = currentGroup();
+      const left = leftPhoto();
+      const right = rightPhoto();
+      let now = "尚未選編號";
+      if (state.mode === "near" && left && right) now = (left.treeId || left.name) + "  ↔  " + (right.treeId || right.name);
+      else if (g) now = g.key === "__none__" ? "未識別檔名" : ("現正對比 " + g.treeId);
+      const extra = [];
+      if (left) extra.push("左：" + (left.treeId || left.name));
+      if (right) extra.push("右：" + (right.treeId || right.name));
+      $("navNow").innerHTML = now + (extra.length ? "<small>" + extra.join("　") + "</small>" : "");
+      $("btnSwap").disabled = !left && !right;
+      $("btnNear").classList.toggle("tool-on", state.mode === "near");
+      $("btnPrev").disabled = groups.length < 2;
+      $("btnNext").disabled = groups.length < 2;
+
+      const sug = $("suggest");
+      if (state.mode === "same" && g && g.key !== "__none__") {
+        const miss = !left ? "left" : (!right ? "right" : null);
+        const rec = miss ? suggestNearby(g, miss) : null;
+        if (rec) {
+          const side = miss === "left" ? "左邊 Whole view" : "右邊 Crown";
+          sug.hidden = false;
+          sug.innerHTML = "";
+          const span = document.createElement("span");
+          span.textContent = g.treeId + " 未有齊一對。可以用相近嘅「" + (rec.photo.treeId || rec.photo.name) + "」（" + roleText(rec.photo) + "）放去" + side + "？";
+          const yes = document.createElement("button");
+          yes.type = "button"; yes.className = "primary"; yes.textContent = "用呢張";
+          yes.addEventListener("click", () => assignToSide(rec.photo, miss));
+          const no = document.createElement("button");
+          no.type = "button"; no.textContent = "不用";
+          no.addEventListener("click", () => { sug.hidden = true; });
+          sug.appendChild(span); sug.appendChild(yes); sug.appendChild(no);
+        } else sug.hidden = true;
+      } else sug.hidden = true;
+
+      const strip = $("photoStrip");
+      strip.innerHTML = "";
+      const shown = [];
+      const seen = new Set();
+      const push = (p) => { if (p && !seen.has(p.id)) { seen.add(p.id); shown.push(p); } };
+      if (g) g.photos.forEach(push);
+      if (left) push(left);
+      if (right) push(right);
+      if (g && g.key !== "__none__") {
+        const none = groupByKey("__none__");
+        if (none) none.photos.forEach(push);
+      }
+      for (const p of shown) {
+        const card = document.createElement("div");
+        card.className = "photo-card";
+        if (p.id === state.leftId) card.classList.add("in-left");
+        if (p.id === state.rightId) card.classList.add("in-right");
+        const cv = document.createElement("canvas");
+        cv.width = 96; cv.height = 64;
+        const ctx = cv.getContext("2d");
+        const sc = Math.min(96 / p.w, 64 / p.h);
+        const dw = p.w * sc, dh = p.h * sc;
+        ctx.drawImage(p.src, (96 - dw) / 2, (64 - dh) / 2, dw, dh);
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.innerHTML = "<b>" + (p.treeId || "無編號") + "</b><br>" + (roleText(p) || p.name);
+        meta.title = p.name;
+        const acts = document.createElement("div");
+        acts.className = "acts";
+        const bL = document.createElement("button");
+        bL.type = "button"; bL.className = "small"; bL.textContent = "放左";
+        bL.addEventListener("click", () => assignToSide(p, "left"));
+        const bR = document.createElement("button");
+        bR.type = "button"; bR.className = "small"; bR.textContent = "放右";
+        bR.addEventListener("click", () => assignToSide(p, "right"));
+        acts.appendChild(bL); acts.appendChild(bR);
+        card.appendChild(cv); card.appendChild(meta); card.appendChild(acts);
+        strip.appendChild(card);
+      }
+    }
+    function statusReady() {
+      const n = library.length;
+      const e = editedPhotos().length;
+      const w = leftPhoto() ? "左已有相" : "左邊空白";
+      const c = rightPhoto() ? "右已有相" : "右邊空白";
+      setStatus("相片只留在此裝置，唔會上傳。已載入 " + n + " 張（" + w + "，" + c + "）。" +
+        (e ? "　" + e + " 張已加箭咀，可匯出。" : "　尚未有已改相片。"));
+    }
     function pointerPos(canvas, ev) {
       const r = canvas.getBoundingClientRect();
       return [ev.clientX - r.left, ev.clientY - r.top];
     }
-
     function distToSeg(px, py, x1, y1, x2, y2) {
       const dx = x2 - x1, dy = y2 - y1;
       const l2 = dx * dx + dy * dy;
       if (l2 < 1e-8) return Math.hypot(px - x1, py - y1);
-      let t = ((px - x1) * dx + (py - y1) * dy) / l2;
-      t = clamp(t, 0, 1);
+      let t = clamp(((px - x1) * dx + (py - y1) * dy) / l2, 0, 1);
       return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
     }
-
     function hitHandle(slot, px, py) {
       const sh = selectedArrow();
       if (!sh || slot.id !== "crown") return null;
       for (const h of arrowHandles(sh)) {
         const [x, y] = imgToView(slot, h.x, h.y);
-        if (Math.abs(px - x) <= HANDLE_HIT && Math.abs(py - y) <= HANDLE_HIT) {
-          return { shape: sh, handle: h.name };
-        }
+        if (Math.abs(px - x) <= HANDLE_HIT && Math.abs(py - y) <= HANDLE_HIT) return { shape: sh, handle: h.name };
       }
       return null;
     }
-
     function hitArrowAt(slot, px, py) {
       if (slot.id !== "crown") return null;
       const [ix, iy] = viewToImg(slot, px, py);
-      for (let i = state.arrows.length - 1; i >= 0; i--) {
-        const sh = state.arrows[i];
+      const list = currentArrows();
+      for (let i = list.length - 1; i >= 0; i--) {
+        const sh = list[i];
         const tol = Math.max(sh.size * 1.6, 12 / slot.scale);
         if (distToSeg(ix, iy, sh.x1, sh.y1, sh.x2, sh.y2) <= tol) return sh;
       }
       return null;
     }
-
     function applyHandle(sh, name, ix, iy) {
       if (name === "p1") { sh.x1 = ix; sh.y1 = iy; }
       if (name === "p2") { sh.x2 = ix; sh.y2 = iy; }
       if (arrowLen(sh) < MIN_ARROW) {
-        if (name === "p1") setFromEnd(sh, "p1");
-        else setArrowLen(sh, MIN_ARROW);
+        const dx = sh.x2 - sh.x1, dy = sh.y2 - sh.y1;
+        const cur = Math.hypot(dx, dy);
+        const ux = cur > 1e-6 ? dx / cur : 1, uy = cur > 1e-6 ? dy / cur : 0;
+        if (name === "p1") { sh.x1 = sh.x2 - ux * MIN_ARROW; sh.y1 = sh.y2 - uy * MIN_ARROW; }
+        else { sh.x2 = sh.x1 + ux * MIN_ARROW; sh.y2 = sh.y1 + uy * MIN_ARROW; }
       }
     }
-
-    function setFromEnd(sh, which) {
-      // Keep the other end fixed; enforce min length along current / last direction.
-      const dx = sh.x2 - sh.x1, dy = sh.y2 - sh.y1;
-      const cur = Math.hypot(dx, dy);
-      if (cur >= MIN_ARROW) return;
-      const ux = cur > 1e-6 ? dx / cur : 1;
-      const uy = cur > 1e-6 ? dy / cur : 0;
-      if (which === "p1") {
-        sh.x1 = sh.x2 - ux * MIN_ARROW;
-        sh.y1 = sh.y2 - uy * MIN_ARROW;
-      } else {
-        sh.x2 = sh.x1 + ux * MIN_ARROW;
-        sh.y2 = sh.y1 + uy * MIN_ARROW;
-      }
-    }
-
     function newArrow(x1, y1, x2, y2) {
-      return {
-        id: "a" + (state.seq++),
-        x1, y1, x2, y2,
-        size: state.size,
-        color: state.color,
-      };
+      const p = arrowHost();
+      if (!p) return null;
+      return { id: "a" + (p.seq++), x1, y1, x2, y2, size: state.size, color: state.color };
     }
-
     function placeDefaultArrow() {
       const slot = slots.crown;
-      if (!slot.src) return;
-      const cx = slot.view.clientWidth / 2;
-      const cy = slot.view.clientHeight / 2;
-      const [ix, iy] = viewToImg(slot, cx, cy);
+      if (!slot.src || !arrowHost()) return;
+      const [ix, iy] = viewToImg(slot, slot.view.clientWidth / 2, slot.view.clientHeight / 2);
       const len = Math.min(Math.max(slot.w, slot.h) * 0.18, 280);
       withUndo(() => {
         const ar = newArrow(ix - len / 2, iy, ix + len / 2, iy);
-        state.arrows.push(ar);
+        if (!ar) return;
+        arrowHost().arrows.push(ar);
         state.selectedId = ar.id;
         state.addMode = false;
       });
       setStatus("已放入一支箭咀。拉兩端白點可改方向同長度，拖箭身可移動。");
     }
-
     function syncAnnUI() {
       $("btnAddArrow").classList.toggle("tool-on", state.addMode);
       slots.crown.stage.classList.toggle("add-mode", state.addMode);
       const sel = selectedArrow();
       $("btnDelArrow").disabled = !sel;
-      $("btnClearArrows").disabled = !state.arrows.length;
+      $("btnClearArrows").disabled = !currentArrows().length;
       $("btnPlaceArrow").disabled = !slots.crown.src;
       $("annSize").value = String(sel ? sel.size : state.size);
       $("annSizeLabel").textContent = String(sel ? sel.size : state.size);
@@ -903,93 +1010,64 @@
       }
     }
 
-    function pinchDistance(a, b) {
-      return Math.hypot(a[0] - b[0], a[1] - b[1]);
-    }
-
-    function pinchMid(a, b) {
-      return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    }
-
+    function pinchDistance(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    function pinchMid(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
     function startPinch(slot) {
       const pts = [...slot.pointers.values()];
       if (pts.length < 2) return;
-      const a = pts[0], b = pts[1];
-      slot.pinch = {
-        dist: pinchDistance(a, b) || 1,
-        mid: pinchMid(a, b),
-        scale: slot.scale,
-        panX: slot.panX,
-        panY: slot.panY,
-      };
+      slot.pinch = { dist: pinchDistance(pts[0], pts[1]) || 1, mid: pinchMid(pts[0], pts[1]), scale: slot.scale, panX: slot.panX, panY: slot.panY };
       if (slot.drag && slot.drag.type === "draw" && slot.drag.created) {
-        // Second finger: cancel in-progress arrow
-        state.arrows = state.arrows.filter((s) => s.id !== slot.drag.shape.id);
+        const host = arrowHost();
+        if (host) host.arrows = host.arrows.filter((s) => s.id !== slot.drag.shape.id);
         if (state.selectedId === slot.drag.shape.id) state.selectedId = null;
-        if (slot.drag.didUndo) { state.undo.pop(); syncUndoUI(); }
+        if (slot.drag.didUndo && host) { host.undo.pop(); syncUndoUI(); }
       }
       slot.drag = { type: "pinch" };
       slot.stage.classList.add("panning");
     }
-
     function maybeDoubleTap(slot, x, y, ev) {
       if (ev.pointerType === "mouse" && ev.detail === 2) return true;
       const now = performance.now();
       const prev = slot.lastTap;
       slot.lastTap = { t: now, x, y };
       if (!prev) return false;
-      const dt = now - prev.t;
-      const dist = Math.hypot(x - prev.x, y - prev.y);
-      return dt < 320 && dist < 28;
+      return (now - prev.t) < 320 && Math.hypot(x - prev.x, y - prev.y) < 28;
     }
-
     function toggleZoomAt(slot, x, y) {
       if (!slot.src) return;
-      const nearFit = slot.scale / slot.fitScale < 1.4;
-      if (nearFit) zoomAt(slot, x, y, slot.fitScale * 2.4);
+      if (slot.scale / slot.fitScale < 1.4) zoomAt(slot, x, y, slot.fitScale * 2.4);
       else fitSlot(slot);
     }
-
     function onPointerDown(slot, ev) {
       if (ev.button != null && ev.button !== 0) return;
       ev.preventDefault();
       const [x, y] = pointerPos(slot.view, ev);
       slot.pointers.set(ev.pointerId, [x, y]);
-
-      if (slot.pointers.size >= 2) {
-        startPinch(slot);
-        drawPane(slot);
-        return;
-      }
-
+      if (slot.pointers.size >= 2) { startPinch(slot); drawPane(slot); return; }
       if (!slot.src) return;
-
       if (maybeDoubleTap(slot, x, y, ev) && !(state.addMode && slot.id === "crown")) {
         toggleZoomAt(slot, x, y);
         slot.drag = { type: "ignore" };
         return;
       }
-
       if (slot.id === "crown") {
         const h = hitHandle(slot, x, y);
         if (h) {
           pushUndo();
           slot.drag = { type: "handle", shape: h.shape, handle: h.handle, didUndo: true };
           state.selectedId = h.shape.id;
-          syncAnnUI();
-          drawPane(slot);
-          return;
+          syncAnnUI(); drawPane(slot); return;
         }
         if (state.addMode) {
           const [ix, iy] = viewToImg(slot, x, y);
           pushUndo();
           const ar = newArrow(ix, iy, ix + 8, iy);
-          state.arrows.push(ar);
-          state.selectedId = ar.id;
-          slot.drag = { type: "draw", shape: ar, x0: ix, y0: iy, created: true, didUndo: true };
-          syncAnnUI();
-          drawPane(slot);
-          return;
+          if (ar) {
+            arrowHost().arrows.push(ar);
+            state.selectedId = ar.id;
+            slot.drag = { type: "draw", shape: ar, x0: ix, y0: iy, created: true, didUndo: true };
+          }
+          syncAnnUI(); drawPane(slot); return;
         }
         const hit = hitArrowAt(slot, x, y);
         if (hit) {
@@ -997,34 +1075,22 @@
           pushUndo();
           const [ix, iy] = viewToImg(slot, x, y);
           slot.drag = { type: "move", shape: hit, lastX: ix, lastY: iy, didUndo: true, moved: false };
-          syncAnnUI();
-          drawPane(slot);
-          return;
+          syncAnnUI(); drawPane(slot); return;
         }
-        if (state.selectedId) {
-          state.selectedId = null;
-          syncAnnUI();
-          drawPane(slot);
-        }
+        if (state.selectedId) { state.selectedId = null; syncAnnUI(); drawPane(slot); }
       }
-
       slot.drag = { type: "pan", lastX: x, lastY: y };
       slot.stage.classList.add("panning");
     }
-
     function onPointerMove(slot, ev) {
       if (!slot.pointers.has(ev.pointerId)) return;
       ev.preventDefault();
       const [x, y] = pointerPos(slot.view, ev);
       slot.pointers.set(ev.pointerId, [x, y]);
-
       if (slot.pinch && slot.pointers.size >= 2) {
         const pts = [...slot.pointers.values()];
-        const a = pts[0], b = pts[1];
-        const dist = pinchDistance(a, b) || 1;
-        const [mx, my] = pinchMid(a, b);
-        const factor = dist / (slot.pinch.dist || 1);
-        const startMid = slot.pinch.startMid || slot.pinch.mid;
+        const dist = pinchDistance(pts[0], pts[1]) || 1;
+        const [mx, my] = pinchMid(pts[0], pts[1]);
         if (!slot.pinch.startMid) {
           slot.pinch.startMid = slot.pinch.mid.slice();
           slot.pinch.startPanX = slot.pinch.panX;
@@ -1032,232 +1098,325 @@
         }
         if (!slot.src) return;
         const lim = zoomLimits(slot);
-        const newScale = clamp(slot.pinch.scale * factor, lim.min, lim.max);
-        const [ix, iy] = [
-          (slot.pinch.startMid[0] - slot.pinch.startPanX) / slot.pinch.scale,
-          (slot.pinch.startMid[1] - slot.pinch.startPanY) / slot.pinch.scale,
-        ];
+        const newScale = clamp(slot.pinch.scale * (dist / (slot.pinch.dist || 1)), lim.min, lim.max);
+        const ix = (slot.pinch.startMid[0] - slot.pinch.startPanX) / slot.pinch.scale;
+        const iy = (slot.pinch.startMid[1] - slot.pinch.startPanY) / slot.pinch.scale;
         slot.scale = newScale;
         slot.panX = mx - ix * newScale;
         slot.panY = my - iy * newScale;
+        saveView(slot);
         drawPane(slot);
         return;
       }
-
       const drag = slot.drag;
       if (!drag || !slot.src) return;
-
       if (drag.type === "pan") {
-        slot.panX += x - drag.lastX;
-        slot.panY += y - drag.lastY;
-        drag.lastX = x;
-        drag.lastY = y;
-        drawPane(slot);
-        return;
+        slot.panX += x - drag.lastX; slot.panY += y - drag.lastY;
+        drag.lastX = x; drag.lastY = y;
+        saveView(slot); drawPane(slot); return;
       }
       if (drag.type === "draw") {
         const [ix, iy] = viewToImg(slot, x, y);
-        drag.shape.x1 = drag.x0;
-        drag.shape.y1 = drag.y0;
-        drag.shape.x2 = ix;
-        drag.shape.y2 = iy;
-        drawPane(slot);
-        syncAnnUI();
-        return;
+        drag.shape.x1 = drag.x0; drag.shape.y1 = drag.y0; drag.shape.x2 = ix; drag.shape.y2 = iy;
+        drawPane(slot); syncAnnUI(); return;
       }
       if (drag.type === "handle") {
         const [ix, iy] = viewToImg(slot, x, y);
         applyHandle(drag.shape, drag.handle, ix, iy);
-        drawPane(slot);
-        syncAnnUI();
-        return;
+        drawPane(slot); syncAnnUI(); return;
       }
       if (drag.type === "move") {
         const [ix, iy] = viewToImg(slot, x, y);
-        const dx = ix - drag.lastX, dy = iy - drag.lastY;
-        drag.shape.x1 += dx;
-        drag.shape.y1 += dy;
-        drag.shape.x2 += dx;
-        drag.shape.y2 += dy;
-        drag.lastX = ix;
-        drag.lastY = iy;
-        drag.moved = true;
+        drag.shape.x1 += ix - drag.lastX; drag.shape.y1 += iy - drag.lastY;
+        drag.shape.x2 += ix - drag.lastX; drag.shape.y2 += iy - drag.lastY;
+        drag.lastX = ix; drag.lastY = iy; drag.moved = true;
         drawPane(slot);
-        return;
       }
     }
-
     function onPointerUp(slot, ev) {
       if (!slot.pointers.has(ev.pointerId) && !slot.drag && !slot.pinch) return;
       slot.pointers.delete(ev.pointerId);
       ev.preventDefault();
-
       if (slot.pinch) {
-        if (slot.pointers.size < 2) {
-          slot.pinch = null;
-          slot.drag = null;
-          slot.stage.classList.remove("panning");
-        }
+        if (slot.pointers.size < 2) { slot.pinch = null; slot.drag = null; slot.stage.classList.remove("panning"); }
         return;
       }
-
       const drag = slot.drag;
       if (drag && drag.type === "draw") {
-        if (arrowLen(drag.shape) < MIN_ARROW) {
-          setArrowLen(drag.shape, Math.max(80, Math.min(slots.crown.w, slots.crown.h) * 0.12));
-        }
+        if (arrowLen(drag.shape) < MIN_ARROW) setArrowLen(drag.shape, Math.max(80, Math.min(slots.crown.w, slots.crown.h) * 0.12));
         state.addMode = false;
-        syncAnnUI();
-        drawPane(slot);
-        setStatus("已加箭咀。拉兩端白點改方向同長度，用「大細／長度」滑桿亦可調，拖箭身可移動。");
+        syncAnnUI(); drawPane(slot);
+        setStatus("已加箭咀。拉兩端白點改方向同長度；匯出只會輸出已改嘅樹冠原相。");
+        renderLibraryUI();
       }
-      if (drag && (drag.type === "handle" || drag.type === "move" || drag.type === "draw")) {
-        // If nothing really changed, drop the empty undo snapshot? Keep it simple.
-        statusReady();
-      }
+      if (drag && (drag.type === "handle" || drag.type === "move" || drag.type === "draw")) statusReady();
       slot.drag = null;
       slot.stage.classList.remove("panning");
     }
-
     function bindSlot(slot) {
       const cv = slot.view;
       cv.addEventListener("pointerdown", (ev) => onPointerDown(slot, ev));
-      window.addEventListener("pointermove", (ev) => {
-        if (slot.pointers.has(ev.pointerId) || (slot.drag && slot.pointers.size)) onPointerMove(slot, ev);
-      });
+      window.addEventListener("pointermove", (ev) => { if (slot.pointers.has(ev.pointerId)) onPointerMove(slot, ev); });
       window.addEventListener("pointerup", (ev) => onPointerUp(slot, ev));
       window.addEventListener("pointercancel", (ev) => onPointerUp(slot, ev));
       cv.addEventListener("wheel", (ev) => {
         if (!slot.src) return;
         ev.preventDefault();
         const [x, y] = pointerPos(cv, ev);
-        const factor = Math.exp(-ev.deltaY * 0.0018);
-        zoomAt(slot, x, y, slot.scale * factor);
+        zoomAt(slot, x, y, slot.scale * Math.exp(-ev.deltaY * 0.0018));
       }, { passive: false });
       cv.addEventListener("contextmenu", (ev) => ev.preventDefault());
-
       const stage = slot.stage;
       ["dragenter", "dragover"].forEach((type) => {
         stage.addEventListener(type, (ev) => {
-          ev.preventDefault();
+          ev.preventDefault(); ev.stopPropagation();
           ev.dataTransfer.dropEffect = "copy";
           stage.classList.add("dragover");
         });
       });
       stage.addEventListener("dragleave", () => stage.classList.remove("dragover"));
       stage.addEventListener("drop", (ev) => {
-        ev.preventDefault();
+        ev.preventDefault(); ev.stopPropagation();
         stage.classList.remove("dragover");
-        const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
-        if (f) loadInto(slot, f);
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        if (!files || !files.length) return;
+        if (files.length === 1) addFiles(files, { assign: slot.id === "whole" ? "whole" : "crown" });
+        else addFiles(files, { assign: "auto" });
       });
     }
 
-    function exportComposite() {
-      const whole = slots.whole;
-      const crown = slots.crown;
-      if (!whole.src && !crown.src) {
-        setStatus("請先載入至少一張相片，再匯出。");
+    function folderPickerSupported() { return typeof window.showDirectoryPicker === "function"; }
+    function updateOutDirUI() {
+      const btn = $("btnPickOut");
+      const label = $("outDirLabel");
+      if (!folderPickerSupported()) {
+        btn.hidden = true;
+        label.classList.remove("set");
+        label.textContent = "此瀏覽器會下載已改相片（iPad／Safari 通常不能直接揀資料夾）";
         return;
       }
-      const maxH = 3600;
-      const srcH = Math.max(whole.src ? whole.h : 0, crown.src ? crown.h : 0, 1);
-      const commonH = Math.min(srcH, maxH);
-      const ui = Math.max(1, commonH / 1400);
-      const labelH = Math.round(96 * ui);
-      const pad = Math.round(44 * ui);
-      const gap = Math.round(36 * ui);
-      const titleSize = Math.round(34 * ui);
-      const subSize = Math.round(22 * ui);
-      const fontStack = '"Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif';
-      function dims(slot) {
-        if (!slot.src) return { w: Math.round(commonH * 0.75), h: commonH, scale: 1, empty: true };
-        const scale = commonH / slot.h;
-        return { w: Math.max(1, Math.round(slot.w * scale)), h: commonH, scale, empty: false };
+      btn.hidden = false;
+      if (outputDir) {
+        label.classList.add("set");
+        label.textContent = "輸出：" + (outputDir.name || "已選資料夾");
+        label.title = outputDir.name || "";
+        btn.textContent = "更改資料夾";
+      } else {
+        label.classList.remove("set");
+        label.textContent = "尚未揀輸出資料夾";
+        label.title = "";
+        btn.textContent = "揀輸出資料夾";
       }
-      const dW = dims(whole);
-      const dC = dims(crown);
-      const width = pad * 2 + dW.w + (whole.src || crown.src ? gap : 0) + dC.w;
-      const height = pad + labelH + commonH + pad;
-      const out = document.createElement("canvas");
-      out.width = width;
-      out.height = height;
-      const ctx = out.getContext("2d");
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, width, height);
-      ctx.textBaseline = "middle";
-      const y0 = pad + labelH;
-      function panel(slot, d, x, title, sub) {
-        ctx.textAlign = "left";
-        ctx.fillStyle = "#222426";
-        ctx.font = "700 " + titleSize + "px " + fontStack;
-        ctx.fillText(title, x, pad + Math.round(labelH * 0.32));
-        ctx.font = "400 " + subSize + "px " + fontStack;
-        ctx.fillStyle = "#666666";
-        ctx.fillText(sub || "", x, pad + Math.round(labelH * 0.68));
-        const border = Math.max(2, Math.round(2 * ui));
-        ctx.fillStyle = "#111111";
-        ctx.fillRect(x - border, y0 - border, d.w + border * 2, d.h + border * 2);
-        if (d.empty || !slot.src) {
-          ctx.fillStyle = "#f0f0ee";
-          ctx.fillRect(x, y0, d.w, d.h);
-          ctx.fillStyle = "#888888";
-          ctx.font = "400 " + titleSize + "px " + fontStack;
-          ctx.textAlign = "center";
-          ctx.fillText("未載入相片", x + d.w / 2, y0 + d.h / 2);
-          ctx.textAlign = "left";
-          return;
-        }
-        ctx.drawImage(slot.src, x, y0, d.w, d.h);
-        if (slot.id === "crown" && state.arrows.length) {
-          const xf = {
-            scale: d.scale,
-            map(px, py) { return [x + px * d.scale, y0 + py * d.scale]; },
-          };
-          for (const ar of state.arrows) drawArrow(ctx, ar, xf);
-        }
-      }
-      const wholeName = whole.name ? whole.name : "";
-      const crownName = crown.name ? crown.name : "";
-      panel(whole, dW, pad, "整棵樹  Whole view", wholeName);
-      panel(crown, dC, pad + dW.w + gap, "樹冠  Crown", crownName);
-
-      const stamp = new Date();
-      const pad2 = (n) => String(n).padStart(2, "0");
-      const fname = "whole-crown-" +
-        stamp.getFullYear() + pad2(stamp.getMonth() + 1) + pad2(stamp.getDate()) + "-" +
-        pad2(stamp.getHours()) + pad2(stamp.getMinutes()) + ".jpg";
-      out.toBlob((blob) => {
-        if (!blob) { setStatus("匯出失敗，請再試一次。"); return; }
-        const a = document.createElement("a");
-        const url = URL.createObjectURL(blob);
-        a.href = url;
-        a.download = fname;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-        setStatus("已匯出「" + fname + "」（並排相片，樹冠箭咀已畫上）。");
-      }, "image/jpeg", 0.92);
     }
-
+    async function pickOutputDir() {
+      if (!folderPickerSupported()) {
+        setStatus("呢個瀏覽器唔支援直接揀資料夾。匯出時會下載已改相片。建議電腦用 Chrome 或 Edge。");
+        return null;
+      }
+      try {
+        outputDir = await window.showDirectoryPicker({ mode: "readwrite", id: "whole-crown-output" });
+        updateOutDirUI();
+        setStatus("已選輸出資料夾「" + outputDir.name + "」。匯出已改相片會直接存入呢個資料夾。");
+        return outputDir;
+      } catch (err) {
+        if (err && err.name === "AbortError") return outputDir;
+        setStatus("未能揀資料夾" + (err && err.message ? "（" + err.message + "）" : "") + "。匯出時會改為下載。");
+        return outputDir;
+      }
+    }
+    async function writeToDir(dir, blob, name) {
+      const fh = await dir.getFileHandle(name, { create: true });
+      const wr = await fh.createWritable();
+      await wr.write(blob);
+      await wr.close();
+    }
+    function downloadBlob(blob, name) {
+      const a = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    function crc32(buf) {
+      let table = crc32.t;
+      if (!table) {
+        table = crc32.t = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          table[n] = c >>> 0;
+        }
+      }
+      let crc = 0 ^ -1;
+      const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+      for (let i = 0; i < u8.length; i++) crc = (crc >>> 8) ^ table[(crc ^ u8[i]) & 0xFF];
+      return (crc ^ -1) >>> 0;
+    }
+    function strBytes(s) { return new TextEncoder().encode(s); }
+    function buildZip(entries) {
+      const chunks = [], centrals = [];
+      let offset = 0;
+      const now = new Date();
+      const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() / 2)) & 0xFFFF;
+      const dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+      function u16(n) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, n, true); return b; }
+      function u32(n) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, true); return b; }
+      for (const ent of entries) {
+        const name = strBytes(ent.name);
+        const data = ent.data;
+        const crc = crc32(data);
+        const local = new Uint8Array([
+          0x50,0x4b,0x03,0x04, ...u16(20), ...u16(0), ...u16(0),
+          ...u16(dosTime), ...u16(dosDate), ...u32(crc), ...u32(data.length), ...u32(data.length),
+          ...u16(name.length), ...u16(0)
+        ]);
+        chunks.push(local, name, data);
+        const central = new Uint8Array([
+          0x50,0x4b,0x01,0x02, ...u16(20), ...u16(20), ...u16(0), ...u16(0),
+          ...u16(dosTime), ...u16(dosDate), ...u32(crc), ...u32(data.length), ...u32(data.length),
+          ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)
+        ]);
+        centrals.push(central, name);
+        offset += local.length + name.length + data.length;
+      }
+      let centralSize = 0;
+      for (const c of centrals) centralSize += c.length;
+      const eocd = new Uint8Array([
+        0x50,0x4b,0x05,0x06, ...u16(0), ...u16(0),
+        ...u16(entries.length), ...u16(entries.length), ...u32(centralSize), ...u32(offset), ...u16(0)
+      ]);
+      const parts = [...chunks, ...centrals, eocd];
+      let total = 0;
+      for (const p of parts) total += p.length;
+      const out = new Uint8Array(total);
+      let o = 0;
+      for (const p of parts) { out.set(p, o); o += p.length; }
+      return new Blob([out], { type: "application/zip" });
+    }
+    function sanitizeName(name) { return String(name || "photo.jpg").replace(/[\\/:*?"<>|]/g, "_"); }
+    function exportNameFor(photo, used) {
+      let name = sanitizeName(photo.name || "crown.jpg");
+      if (/\.(heic|heif|tif|tiff|webp|bmp|gif)$/i.test(name)) name = name.replace(/\.[^.]+$/, ".jpg");
+      if (!/\.[A-Za-z0-9]{1,5}$/.test(name)) name += ".jpg";
+      const m = name.match(/^(.*?)(\.[^.]+)$/);
+      const stem = m ? m[1] : name;
+      const ext = m ? m[2] : ".jpg";
+      let out = name, n = 2;
+      const key = (s) => s.toLowerCase();
+      while (used.has(key(out))) { out = stem + "_" + n + ext; n++; }
+      used.add(key(out));
+      return out;
+    }
+    function renderEditedBlob(photo) {
+      return new Promise((resolve) => {
+        const out = document.createElement("canvas");
+        out.width = photo.w;
+        out.height = photo.h;
+        const ctx = out.getContext("2d");
+        ctx.drawImage(photo.src, 0, 0);
+        const xf = { scale: 1, map(x, y) { return [x, y]; } };
+        for (const ar of photo.arrows) drawArrow(ctx, ar, xf);
+        if (/\.png$/i.test(photo.name || "")) out.toBlob((b) => resolve(b), "image/png");
+        else out.toBlob((b) => resolve(b), "image/jpeg", 0.92);
+      });
+    }
+    async function exportEdited() {
+      const list = editedPhotos();
+      if (!list.length) {
+        setStatus("尚未喺樹冠相片加箭咀，沒有已改相片可匯出。");
+        return;
+      }
+      if (folderPickerSupported() && !outputDir) {
+        try { await pickOutputDir(); } catch (err) {
+          if (err && err.name !== "AbortError") console.error(err);
+        }
+      }
+      const used = new Set();
+      const items = [];
+      for (const p of list) {
+        const blob = await renderEditedBlob(p);
+        if (!blob) { setStatus("匯出「" + p.name + "」失敗，請再試。"); return; }
+        items.push({ photo: p, blob, name: exportNameFor(p, used) });
+      }
+      if (outputDir) {
+        const ok = [];
+        try {
+          for (const it of items) {
+            await writeToDir(outputDir, it.blob, it.name);
+            ok.push(it.name);
+          }
+          setStatus("已把 " + ok.length + " 張已改相片存入「" + outputDir.name + "」：" + ok.join("、") + "。原檔不會被改動。");
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          setStatus("未能寫入資料夾，改為下載。" + (err && err.message ? "（" + err.message + "）" : ""));
+        }
+      }
+      if (items.length === 1) {
+        downloadBlob(items[0].blob, items[0].name);
+        const hint = folderPickerSupported()
+          ? "如要直接存入資料夾，請先撳「揀輸出資料夾」。"
+          : "此瀏覽器／iPad Safari 通常不能直接揀資料夾，所以改為下載。";
+        setStatus("已下載已改相片「" + items[0].name + "」（原圖解像度，箭咀已畫上）。" + hint);
+        return;
+      }
+      const entries = [];
+      for (const it of items) {
+        entries.push({ name: it.name, data: new Uint8Array(await it.blob.arrayBuffer()) });
+      }
+      downloadBlob(buildZip(entries), "edited-photos.zip");
+      const hint = folderPickerSupported()
+        ? "如要直接存入資料夾，請先撳「揀輸出資料夾」。"
+        : "此瀏覽器／iPad Safari 通常不能直接揀資料夾，所以改為下載 ZIP。";
+      setStatus("已下載 " + items.length + " 張已改相片（ZIP）。" + hint);
+    }
+    function clearLibrary() {
+      if (!library.length) return;
+      if (!window.confirm("清除全部已載入相片同箭咀？此操作不能還原。")) return;
+      library.splice(0, library.length);
+      state.leftId = state.rightId = state.groupKey = state.selectedId = null;
+      state.mode = "same";
+      state.addMode = false;
+      showAssignment();
+      setStatus("已清除全部相片。相片只留在此裝置，未匯出嘅改動已經唔見。");
+    }
     function bindUI() {
       $("appVersion").textContent = "版本 " + VERSION;
       $("appVersion").title = "版本 " + VERSION;
-
+      $("btnOpenMany").addEventListener("click", () => $("fileMany").click());
+      $("btnOpenFolder").addEventListener("click", () => $("fileFolder").click());
       $("btnOpenWhole").addEventListener("click", () => $("fileWhole").click());
       $("btnOpenCrown").addEventListener("click", () => $("fileCrown").click());
+      $("fileMany").addEventListener("change", (ev) => {
+        if (ev.target.files && ev.target.files.length) addFiles(ev.target.files, { assign: "auto" });
+        ev.target.value = "";
+      });
+      $("fileFolder").addEventListener("change", (ev) => {
+        if (ev.target.files && ev.target.files.length) addFiles(ev.target.files, { assign: "auto" });
+        ev.target.value = "";
+      });
       $("fileWhole").addEventListener("change", (ev) => {
-        const f = ev.target.files && ev.target.files[0];
-        if (f) loadInto(slots.whole, f);
+        if (ev.target.files && ev.target.files[0]) addFiles(ev.target.files, { assign: "whole" });
         ev.target.value = "";
       });
       $("fileCrown").addEventListener("change", (ev) => {
-        const f = ev.target.files && ev.target.files[0];
-        if (f) loadInto(slots.crown, f);
+        if (ev.target.files && ev.target.files[0]) addFiles(ev.target.files, { assign: "crown" });
         ev.target.value = "";
       });
-
+      $("btnClearLib").addEventListener("click", clearLibrary);
+      $("btnPrev").addEventListener("click", () => stepGroup(-1));
+      $("btnNext").addEventListener("click", () => stepGroup(1));
+      $("btnSwap").addEventListener("click", swapSides);
+      $("btnNear").addEventListener("click", () => {
+        const list = numberedGroups();
+        if (list.length < 2) { setStatus("需要至少兩個已識別編號，先可以同相近號碼對比。"); return; }
+        if (state.mode === "near") {
+          const g = currentGroup();
+          if (g) applyGroup(g, { keepMode: false });
+          return;
+        }
+        applyNearbyFrom(currentGroup() || list[0]);
+      });
       $("btnZoomInWhole").addEventListener("click", () => zoomBy(slots.whole, 1.25));
       $("btnZoomOutWhole").addEventListener("click", () => zoomBy(slots.whole, 1 / 1.25));
       $("btnFitWhole").addEventListener("click", () => fitSlot(slots.whole));
@@ -1266,32 +1425,30 @@
       $("btnZoomOutCrown").addEventListener("click", () => zoomBy(slots.crown, 1 / 1.25));
       $("btnFitCrown").addEventListener("click", () => fitSlot(slots.crown));
       $("btn100Crown").addEventListener("click", () => zoom100(slots.crown));
-
       $("btnAddArrow").addEventListener("click", () => {
-        if (!slots.crown.src) { setStatus("請先載入樹冠相片，先至可以加箭咀。"); return; }
+        if (!slots.crown.src) { setStatus("請先載入或配對樹冠相片，先至可以加箭咀。"); return; }
         state.addMode = !state.addMode;
         syncAnnUI();
-        setStatus(state.addMode
-          ? "加箭咀模式：喺樹冠相片拖曳嚟畫箭咀（由尾到箭頭）。"
-          : "已離開加箭咀模式。可以拖移相片，或拉已有箭咀。");
+        setStatus(state.addMode ? "加箭咀模式：喺樹冠相片拖曳嚟畫箭咀（由尾到箭頭）。" : "已離開加箭咀模式。可以拖移相片，或拉已有箭咀。");
       });
       $("btnPlaceArrow").addEventListener("click", placeDefaultArrow);
       $("btnDelArrow").addEventListener("click", () => {
         const sh = selectedArrow();
         if (!sh) return;
         withUndo(() => {
-          state.arrows = state.arrows.filter((s) => s.id !== sh.id);
+          const host = arrowHost();
+          host.arrows = host.arrows.filter((s) => s.id !== sh.id);
           state.selectedId = null;
         });
         statusReady();
+        renderLibraryUI();
       });
       $("btnClearArrows").addEventListener("click", () => {
-        if (!state.arrows.length) return;
-        withUndo(() => {
-          state.arrows = [];
-          state.selectedId = null;
-        });
-        setStatus("已清除全部箭咀。");
+        if (!currentArrows().length) return;
+        withUndo(() => { arrowHost().arrows = []; state.selectedId = null; });
+        setStatus("已清除呢張樹冠相嘅全部箭咀。");
+        renderLibraryUI();
+        statusReady();
       });
       $("annSize").addEventListener("input", () => {
         const v = clamp(Number($("annSize").value) || 16, 2, 80);
@@ -1304,10 +1461,7 @@
         }
         $("annSizeLabel").textContent = String(v);
       });
-      $("annSize").addEventListener("change", () => {
-        const sel = selectedArrow();
-        if (sel) delete sel._sizeUndo;
-      });
+      $("annSize").addEventListener("change", () => { const sel = selectedArrow(); if (sel) delete sel._sizeUndo; });
       $("annLen").addEventListener("input", () => {
         const sel = selectedArrow();
         if (!sel) return;
@@ -1316,22 +1470,17 @@
         drawPane(slots.crown);
         $("annLenLabel").textContent = Math.round(arrowLen(sel)) + " px";
       });
-      $("annLen").addEventListener("change", () => {
-        const sel = selectedArrow();
-        if (sel) delete sel._lenUndo;
-      });
+      $("annLen").addEventListener("change", () => { const sel = selectedArrow(); if (sel) delete sel._lenUndo; });
       $("annColor").addEventListener("change", () => {
         const v = $("annColor").value;
         state.color = v;
         const sel = selectedArrow();
-        if (sel && sel.color !== v) {
-          withUndo(() => { sel.color = v; });
-        }
+        if (sel && sel.color !== v) withUndo(() => { sel.color = v; });
       });
       $("btnUndo").addEventListener("click", undo);
       $("btnRedo").addEventListener("click", redo);
-      $("btnExport").addEventListener("click", exportComposite);
-
+      $("btnPickOut").addEventListener("click", () => pickOutputDir());
+      $("btnExport").addEventListener("click", () => exportEdited());
       window.addEventListener("keydown", (ev) => {
         const tag = (ev.target && ev.target.tagName) || "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -1341,36 +1490,32 @@
         if ((ev.ctrlKey || ev.metaKey) && z) { ev.preventDefault(); undo(); return; }
         if ((ev.ctrlKey || ev.metaKey) && y) { ev.preventDefault(); redo(); return; }
         if (ev.key === "Delete" || ev.key === "Backspace") {
-          if (selectedArrow()) {
-            ev.preventDefault();
-            $("btnDelArrow").click();
-          }
+          if (selectedArrow()) { ev.preventDefault(); $("btnDelArrow").click(); }
         }
         if (ev.key === "Escape") {
-          if (state.addMode) { state.addMode = false; }
-          state.selectedId = null;
-          syncAnnUI();
-          drawPane(slots.crown);
+          state.addMode = false; state.selectedId = null;
+          syncAnnUI(); drawPane(slots.crown);
         }
+        if (ev.key === "ArrowLeft") { ev.preventDefault(); stepGroup(-1); }
+        if (ev.key === "ArrowRight") { ev.preventDefault(); stepGroup(1); }
       });
-
       window.addEventListener("dragover", (ev) => ev.preventDefault());
-      window.addEventListener("drop", (ev) => ev.preventDefault());
-
-      const ro = new ResizeObserver(() => {
-        onPaneResize(slots.whole);
-        onPaneResize(slots.crown);
+      window.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        if (files && files.length) addFiles(files, { assign: "auto" });
       });
+      const ro = new ResizeObserver(() => { onPaneResize(slots.whole); onPaneResize(slots.crown); });
       ro.observe(slots.whole.stage);
       ro.observe(slots.crown.stage);
+      updateOutDirUI();
     }
-
     bindSlot(slots.whole);
     bindSlot(slots.crown);
     bindUI();
     syncAnnUI();
     drawAll();
-    setStatus("相片只留在此裝置，唔會上傳。請載入左邊整棵樹同右邊樹冠相片。");
+    setStatus("相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號自動配對整棵樹同樹冠。");
   })();
   </script>
 </body>

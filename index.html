@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
-  <meta name="description" content="一次載入只抽出 Whole view 同 Crown。可完成呢組並匯出已改樹冠，自動去下一組。最多同時對比 3 張大相。" />
+  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。一次載入只抽出 Whole view 同 Crown；可完成呢組並匯出已改樹冠。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
   <title>整棵樹與樹冠</title>
   <style>
@@ -21,11 +21,11 @@
       --accent-dim: rgba(255, 140, 0, .18);
       --ok: #3dba7a;
       --danger: #e05757;
-      --safe-l: max(12px, env(safe-area-inset-left));
-      --safe-r: max(12px, env(safe-area-inset-right));
-      --safe-t: max(8px, env(safe-area-inset-top));
-      --safe-b: max(6px, env(safe-area-inset-bottom));
-      --rail: 216px;
+      --safe-l: max(8px, env(safe-area-inset-left));
+      --safe-r: max(8px, env(safe-area-inset-right));
+      --safe-t: max(2px, env(safe-area-inset-top));
+      --safe-b: max(2px, env(safe-area-inset-bottom));
+      --rail: 176px;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -37,8 +37,9 @@
     button, input, select, textarea { font: inherit; color: inherit; }
     input, textarea, select { user-select: text; }
     button {
-      background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
-      padding: 8px 12px; min-height: 44px; cursor: pointer; touch-action: manipulation;
+      background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px;
+      padding: 3px 8px; min-height: 32px; cursor: pointer; touch-action: manipulation;
+      font-size: 12px;
     }
     button:hover { border-color: #666; background: #32363a; }
     button.primary { background: var(--accent); border-color: #ff9f2b; color: #1a1106; font-weight: 700; }
@@ -47,42 +48,43 @@
     button.tool-on { background: var(--accent); border-color: #ff9f2b; color: #1a1106; font-weight: 700; }
     button.danger { background: #4a2323; border-color: #7a3a3a; color: #ffd0d0; }
     button.danger:hover { background: #5a2a2a; }
-    button.icon { min-width: 44px; padding: 8px 10px; font-weight: 700; }
-    button.small { min-height: 36px; padding: 5px 8px; font-size: 12px; }
+    button.icon { min-width: 32px; padding: 3px 7px; font-weight: 700; }
+    button.small { min-height: 30px; padding: 2px 6px; font-size: 12px; }
     button.ghost { background: transparent; }
-    input[type="range"] { accent-color: var(--accent); height: 32px; min-width: 80px; flex: 1; }
+    input[type="range"] { accent-color: var(--accent); height: 28px; min-width: 64px; flex: 1; }
     select, input[type="text"] {
       background: #1a1c1e; border: 1px solid var(--line); border-radius: 6px;
-      padding: 6px 8px; outline: none; min-height: 40px;
+      padding: 3px 6px; outline: none; min-height: 32px;
     }
-    .app { height: 100%; display: grid; grid-template-rows: auto auto 1fr auto; }
-    header {
-      display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
-      padding: var(--safe-t) var(--safe-r) 8px var(--safe-l);
+    .app { position: relative; height: 100%; display: grid; grid-template-rows: auto 1fr; }
+    .topbar {
+      display: flex; align-items: center; flex-wrap: nowrap; gap: 4px;
+      padding: var(--safe-t) var(--safe-r) 2px var(--safe-l);
       background: var(--panel); border-bottom: 1px solid var(--line);
+      overflow-x: auto; overflow-y: hidden;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
     }
-    .logo { font-weight: 800; letter-spacing: .04em; color: var(--accent); font-size: 16px; }
-    .ver { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; margin-right: 4px; }
-    .tagline { color: var(--muted); font-size: 12px; flex: 1 1 140px; min-width: 0; }
-    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: center; }
-    .out-dir { color: var(--muted); font-size: 12px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar::-webkit-scrollbar { display: none; }
+    .logo { font-weight: 800; letter-spacing: .03em; color: var(--accent); font-size: 13px; flex: none; white-space: nowrap; }
+    .ver { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; margin-right: 2px; }
+    .topbar-grow { flex: 1 1 8px; min-width: 4px; }
+    .out-dir { color: var(--muted); font-size: 11px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .out-dir.set { color: var(--ok); }
-    .toolbar {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      padding: 6px var(--safe-r) 6px var(--safe-l);
-      background: #1b1d1f; border-bottom: 1px solid var(--line);
+    .ctrl { display: flex; align-items: center; gap: 4px; min-width: 90px; flex: 0 1 120px; }
+    .ctrl label { color: var(--muted); font-size: 11px; flex: none; white-space: nowrap; }
+    .ctrl .val { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 2.6em; }
+    .more { position: relative; flex: none; }
+    .more-menu {
+      position: absolute; right: 0; top: calc(100% + 4px); z-index: 50;
+      width: min(340px, 92vw);
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.5);
+      display: flex; flex-direction: column; gap: 6px;
     }
-    .toolbar .group {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px;
-    }
-    .toolbar h3 {
-      margin: 0 4px 0 0; font-size: 12px; color: var(--muted); font-weight: 650;
-      letter-spacing: .04em; white-space: nowrap;
-    }
-    .ctrl { display: flex; align-items: center; gap: 6px; min-width: 140px; flex: 1 1 160px; }
-    .ctrl label { color: var(--muted); font-size: 12px; flex: none; white-space: nowrap; }
-    .ctrl .val { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 3.2em; }
+    .more-menu[hidden] { display: none !important; }
+    .more-menu .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .more-menu .row .ctrl { flex: 1 1 140px; min-width: 120px; }
+    .more-help { color: var(--muted); font-size: 11px; line-height: 1.4; padding: 2px 2px 0; }
 
     .workspace {
       position: relative;
@@ -131,9 +133,9 @@
     .split-rail.dragging, .split-pane.dragging { background: var(--accent); }
     .rail-head {
       flex: none;
-      padding: 6px 8px 8px;
+      padding: 4px 6px 6px;
       border-bottom: 1px solid var(--line);
-      display: flex; flex-direction: column; gap: 6px;
+      display: flex; flex-direction: column; gap: 4px;
     }
     .rail-title-row { display: flex; align-items: center; gap: 6px; }
     .rail-title { font-weight: 800; font-size: 13px; flex: 1; min-width: 0; }
@@ -213,23 +215,32 @@
     .main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; }
     .panes { flex: 1; display: flex; min-width: 0; min-height: 0; }
     .pane {
+      position: relative;
       flex: 1 1 0;
       min-width: 0; min-height: 0;
-      display: grid; grid-template-rows: auto 1fr;
+      display: flex; flex-direction: column;
     }
     .pane[hidden] { display: none !important; }
     .pane-bar {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-      padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 48px;
+      position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+      display: flex; flex-wrap: nowrap; align-items: center; gap: 3px;
+      padding: 2px 4px 12px;
+      background: linear-gradient(to bottom, rgba(16,17,18,.86) 0%, rgba(16,17,18,.4) 60%, rgba(16,17,18,0) 100%);
+      border: 0; min-height: 0;
+      pointer-events: none;
     }
-    .pane-title { font-weight: 700; font-size: 13px; margin-right: 4px; }
-    .pane-title small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+    .pane-bar > * { pointer-events: auto; }
+    .pane-bar button { min-height: 28px; padding: 1px 6px; font-size: 11px; }
+    .pane-bar button.icon { min-width: 28px; padding: 1px 5px; }
+    .pane-title { font-weight: 700; font-size: 12px; margin-right: 2px; flex: none; }
+    .pane-title small { color: var(--muted); font-weight: 600; margin-left: 3px; }
     .pane-title.is-crown { color: var(--accent); }
-    .fname { color: var(--muted); font-size: 12px; min-width: 0; flex: 1 1 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .zoom-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-    .zoom-label { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 3.6em; text-align: right; }
+    .fname { color: var(--muted); font-size: 11px; min-width: 0; flex: 1 1 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .zoom-tools { display: flex; align-items: center; gap: 3px; margin-left: auto; flex: none; }
+    .zoom-label { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 3em; text-align: right; }
     .pane-stage {
-      position: relative; min-width: 0; min-height: 0;
+      position: relative; flex: 1 1 auto; width: 100%; height: 100%;
+      min-width: 0; min-height: 0;
       background: radial-gradient(circle at top, #2a2c2e, #141516 55%);
       overflow: hidden; touch-action: none;
     }
@@ -243,16 +254,27 @@
     }
     .hint[hidden] { display: none !important; }
     .hint strong { color: var(--text); display: block; font-size: 17px; margin-bottom: 8px; }
-    footer {
-      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
-      padding: 6px var(--safe-r) var(--safe-b) var(--safe-l);
-      background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px;
+    .statusline {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 8;
+      padding: 2px var(--safe-r) max(2px, env(safe-area-inset-bottom)) var(--safe-l);
+      background: linear-gradient(to top, rgba(16,17,18,.9), rgba(16,17,18,.55) 70%, rgba(16,17,18,0));
+      border: 0;
+      color: var(--muted); font-size: 11px; line-height: 1.3;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      pointer-events: none;
     }
-    kbd { background: #111; border: 1px solid #444; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: #ddd; font-size: 11px; }
-    .help-wide { display: inline; }
+    .workspace.has-lib.rail-collapsed .sidebar {
+      flex: 0 0 28px; width: 28px; max-width: 28px; cursor: pointer;
+    }
+    .workspace.has-lib.rail-collapsed .sidebar-inner,
+    .workspace.has-lib.rail-collapsed .split-rail { display: none !important; }
+    kbd { background: #111; border: 1px solid #444; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: #ddd; font-size: 10px; }
     .app.no-lib .sidebar,
     .app.no-lib .btn-rail { display: none !important; }
-    @media (max-width: 720px) { .help-wide { display: none; } .tagline { display: none; } }
+    @media (max-width: 720px) {
+      .logo, .ver { display: none; }
+      .pane-title small { display: none; }
+    }
     /* Portrait / narrow: list becomes a drawer so photos stay large */
     @media (max-width: 800px) and (orientation: portrait) {
       .workspace.has-lib .sidebar {
@@ -274,58 +296,61 @@
 
 <body>
   <div class="app no-lib" id="app">
-    <header>
+    <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.3.0">版本 1.3.0</span>
-      <div class="tagline">一次載入只抽出 Whole view 同 Crown。撳「完成呢組」會匯出已改樹冠並去下一組。最多同時對比 3 張，可拖分隔線調欄寬。</div>
-      <div class="header-actions">
-        <button type="button" class="btn-rail" id="btnToggleRail" hidden>樹號列表</button>
-        <div class="out-dir" id="outDirLabel">尚未揀輸出資料夾</div>
-        <button type="button" id="btnPickOut" hidden>揀輸出資料夾</button>
-        <button type="button" id="btnUndo" disabled title="Ctrl+Z">上一步</button>
-        <button type="button" id="btnRedo" disabled title="Ctrl+Y">重做</button>
-        <button type="button" id="btnExport" class="primary">匯出已改相片</button>
-      </div>
-    </header>
-    <div class="toolbar">
-      <div class="group">
-        <button type="button" id="btnOpenMany" class="primary">一次載入多張</button>
-        <button type="button" id="btnOpenFolder">開啟資料夾</button>
-        <button type="button" id="btnOpenWhole">開啟 Whole view</button>
-        <button type="button" id="btnOpenCrown">開啟 Crown</button>
-        <button type="button" id="btnClearLib" class="danger" disabled>清除全部相片</button>
-      </div>
-      <div class="group">
-        <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
-        <button type="button" id="btnUnfinish" hidden>取消完成</button>
-      </div>
-      <div class="group">
-        <h3>樹冠箭咀</h3>
-        <button type="button" id="btnAddArrow">加箭咀</button>
-        <button type="button" id="btnPlaceArrow" disabled>放入一支</button>
-        <button type="button" id="btnDelArrow" class="danger" disabled>刪除選取</button>
-        <button type="button" id="btnClearArrows" class="danger" disabled>清除全部</button>
-        <div class="ctrl">
-          <label for="annSize">大細</label>
-          <input type="range" id="annSize" min="2" max="80" value="16" />
-          <span class="val" id="annSizeLabel">16</span>
-        </div>
-        <div class="ctrl">
-          <label for="annLen">長度</label>
-          <input type="range" id="annLen" min="20" max="800" value="200" disabled />
-          <span class="val" id="annLenLabel">—</span>
-        </div>
-        <div class="ctrl" style="flex:0 0 auto;min-width:auto">
-          <label for="annColor">顏色</label>
-          <select id="annColor">
-            <option value="#e53935" selected>紅色</option>
-            <option value="#fb8c00">橙色</option>
-            <option value="#fdd835">黃色</option>
-            <option value="#43a047">綠色</option>
-            <option value="#1e88e5">藍色</option>
-            <option value="#ffffff">白色</option>
-            <option value="#111111">黑色</option>
-          </select>
+      <span class="ver" id="appVersion" title="版本 1.4.0">版本 1.4.0</span>
+      <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
+      <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
+      <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
+      <button type="button" id="btnUnfinish" hidden>取消完成</button>
+      <button type="button" id="btnAddArrow">加箭咀</button>
+      <span class="topbar-grow"></span>
+      <button type="button" id="btnExport" class="primary" title="匯出已改相片">匯出</button>
+      <div class="more" id="moreWrap">
+        <button type="button" id="btnMore" aria-expanded="false" aria-haspopup="true">更多</button>
+        <div class="more-menu" id="moreMenu" hidden>
+          <div class="row">
+            <button type="button" id="btnOpenFolder">開啟資料夾</button>
+            <button type="button" id="btnOpenWhole">開啟 Whole view</button>
+            <button type="button" id="btnOpenCrown">開啟 Crown</button>
+            <button type="button" id="btnClearLib" class="danger" disabled>清除全部相片</button>
+          </div>
+          <div class="row">
+            <div class="out-dir" id="outDirLabel">尚未揀輸出資料夾</div>
+            <button type="button" id="btnPickOut" hidden>揀輸出資料夾</button>
+            <button type="button" id="btnUndo" disabled title="Ctrl+Z">上一步</button>
+            <button type="button" id="btnRedo" disabled title="Ctrl+Y">重做</button>
+          </div>
+          <div class="row">
+            <button type="button" id="btnPlaceArrow" disabled>放入一支</button>
+            <button type="button" id="btnDelArrow" class="danger" disabled>刪除選取</button>
+            <button type="button" id="btnClearArrows" class="danger" disabled>清除全部箭咀</button>
+          </div>
+          <div class="row">
+            <div class="ctrl">
+              <label for="annSize">大細</label>
+              <input type="range" id="annSize" min="2" max="80" value="16" />
+              <span class="val" id="annSizeLabel">16</span>
+            </div>
+            <div class="ctrl">
+              <label for="annLen">長度</label>
+              <input type="range" id="annLen" min="20" max="800" value="200" disabled />
+              <span class="val" id="annLenLabel">—</span>
+            </div>
+            <div class="ctrl" style="flex:0 0 auto;min-width:auto">
+              <label for="annColor">顏色</label>
+              <select id="annColor">
+                <option value="#e53935" selected>紅色</option>
+                <option value="#fb8c00">橙色</option>
+                <option value="#fdd835">黃色</option>
+                <option value="#43a047">綠色</option>
+                <option value="#1e88e5">藍色</option>
+                <option value="#ffffff">白色</option>
+                <option value="#111111">黑色</option>
+              </select>
+            </div>
+          </div>
+          <div class="more-help">一次載入只抽 Whole view／Crown。兩張對比各佔一半畫面，相片會填滿欄位。拖分隔線可調欄寬。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
         </div>
       </div>
     </div>
@@ -432,14 +457,7 @@
         </div>
       </div>
     </div>
-    <footer>
-      <div id="status">相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號配對。</div>
-      <div class="help-wide">
-        一次載入只抽 Whole view／Crown · 完成呢組 · 最多 3 張對比 · 拖分隔線調欄寬
-        · <kbd>Delete</kbd> 刪除選取
-        · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步
-      </div>
-    </footer>
+    <div class="statusline" id="status">相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號配對。</div>
   </div>
   <input type="file" id="fileMany" accept="image/*" multiple hidden />
   <input type="file" id="fileFolder" accept="image/*" webkitdirectory directory multiple hidden />
@@ -447,7 +465,7 @@
   <input type="file" id="fileCrown" accept="image/*" hidden />
   <script>
   (function () {
-    const VERSION = "1.3.0";
+    const VERSION = "1.4.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -455,7 +473,7 @@
     const MAX_COMPARE = 3;
     const RAIL_MIN = 168;
     const RAIL_MAX = 400;
-    const RAIL_DEFAULT = 216;
+    const RAIL_DEFAULT = 176;
     const PANE_MIN = 128;
 
     function makeSlot(index) {
@@ -762,9 +780,21 @@
     function imgToView(slot, x, y) { return [slot.panX + x * slot.scale, slot.panY + y * slot.scale]; }
     function viewToImg(slot, x, y) { return [(x - slot.panX) / slot.scale, (y - slot.panY) / slot.scale]; }
     function xfOf(slot) { return { scale: slot.scale, map(x, y) { return imgToView(slot, x, y); } }; }
+    function paneSize(slot) {
+      return {
+        vw: Math.max(1, slot.view && slot.view.clientWidth || 1),
+        vh: Math.max(1, slot.view && slot.view.clientHeight || 1),
+      };
+    }
+    function computeContain(slot) {
+      if (!slot.w) return 1;
+      const s = paneSize(slot);
+      return Math.min(s.vw / slot.w, s.vh / slot.h);
+    }
     function zoomLimits(slot) {
-      const fit = slot.fitScale || 1;
-      return { min: fit * 0.4, max: Math.max(12, fit * 24) };
+      const fill = slot.fitScale || computeFit(slot) || 1;
+      const contain = computeContain(slot);
+      return { min: Math.min(contain * 0.4, fill * 0.35), max: Math.max(12, fill * 24) };
     }
     function zoomAt(slot, cx, cy, newScale) {
       if (!slot.src) return;
@@ -779,11 +809,9 @@
     }
     function zoomBy(slot, factor) { zoomAt(slot, slot.view.clientWidth / 2, slot.view.clientHeight / 2, slot.scale * factor); }
     function computeFit(slot) {
-      const pad = 16;
-      const vw = Math.max(1, slot.view.clientWidth - pad * 2);
-      const vh = Math.max(1, slot.view.clientHeight - pad * 2);
       if (!slot.w) return 1;
-      return Math.min(vw / slot.w, vh / slot.h);
+      const s = paneSize(slot);
+      return Math.max(s.vw / slot.w, s.vh / slot.h);
     }
     function fitSlot(slot) {
       if (!slot.src) return;
@@ -933,14 +961,29 @@
     function updateRailToggle() {
       const has = library.length > 0 || held.length > 0;
       const drawer = railDrawerMode();
-      $("btnToggleRail").hidden = !has || !drawer;
-      $("btnCloseRail").hidden = !drawer;
+      const collapsed = $("workspace").classList.contains("rail-collapsed");
+      const opened = $("workspace").classList.contains("rail-open");
+      $("btnToggleRail").hidden = !has;
+      $("btnCloseRail").hidden = !(drawer && opened);
       $("workspace").classList.toggle("has-lib", has);
-      if (!drawer) $("workspace").classList.remove("rail-open");
-      if (drawer) $("btnToggleRail").textContent = $("workspace").classList.contains("rail-open") ? "收起列表" : "樹號列表";
+      if (!has) $("workspace").classList.remove("rail-open", "rail-collapsed");
+      if (drawer) {
+        $("workspace").classList.remove("rail-collapsed");
+        $("btnToggleRail").textContent = opened ? "收起" : "樹號";
+      } else {
+        $("workspace").classList.remove("rail-open");
+        $("btnToggleRail").textContent = collapsed ? "樹號" : "收起列表";
+      }
     }
     function openRail(open) {
-      $("workspace").classList.toggle("rail-open", !!open);
+      if (railDrawerMode()) {
+        $("workspace").classList.toggle("rail-open", !!open);
+        $("workspace").classList.remove("rail-collapsed");
+      } else {
+        $("workspace").classList.toggle("rail-collapsed", !open);
+        $("workspace").classList.remove("rail-open");
+        requestAnimationFrame(resizeVisible);
+      }
       updateRailToggle();
     }
 
@@ -2071,7 +2114,28 @@
         if (state.mode === "near") applyGroup(g);
         else applyNearbyFrom(g);
       });
-      $("btnToggleRail").addEventListener("click", () => openRail(!$("workspace").classList.contains("rail-open")));
+      $("btnToggleRail").addEventListener("click", () => {
+        if (railDrawerMode()) openRail(!$("workspace").classList.contains("rail-open"));
+        else openRail($("workspace").classList.contains("rail-collapsed"));
+      });
+      $("sidebar").addEventListener("click", (ev) => {
+        if (!$("workspace").classList.contains("rail-collapsed")) return;
+        if (ev.target.closest(".split-rail")) return;
+        openRail(true);
+      });
+      $("btnMore").addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const menu = $("moreMenu");
+        const open = menu.hidden;
+        menu.hidden = !open;
+        $("btnMore").setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      document.addEventListener("click", (ev) => {
+        const wrap = $("moreWrap");
+        if (!wrap || wrap.contains(ev.target)) return;
+        $("moreMenu").hidden = true;
+        $("btnMore").setAttribute("aria-expanded", "false");
+      });
       $("btnCloseRail").addEventListener("click", () => openRail(false));
       $("railBackdrop").addEventListener("click", () => openRail(false));
       for (let i = 0; i < 3; i++) {

@@ -6,11 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
-  <meta name="description" content="一次載入多張相，按樹編號配對整棵樹與樹冠，可同相近號碼對比。只可喺樹冠相加箭咀；匯出已改相片，可揀資料夾儲存。相片只留在此裝置。" />
+  <meta name="description" content="左邊列表揀樹號同相片，最多同時對比 3 張大相。可拖分隔線調整欄寬。樹冠可加箭咀；只匯出已改相片。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
   <title>整棵樹與樹冠</title>
   <style>
-
     :root {
       --bg: #161719;
       --panel: #222426;
@@ -26,6 +25,7 @@
       --safe-r: max(12px, env(safe-area-inset-right));
       --safe-t: max(8px, env(safe-area-inset-top));
       --safe-b: max(6px, env(safe-area-inset-bottom));
+      --rail: 216px;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -49,13 +49,13 @@
     button.danger:hover { background: #5a2a2a; }
     button.icon { min-width: 44px; padding: 8px 10px; font-weight: 700; }
     button.small { min-height: 36px; padding: 5px 8px; font-size: 12px; }
+    button.ghost { background: transparent; }
     input[type="range"] { accent-color: var(--accent); height: 32px; min-width: 80px; flex: 1; }
     select, input[type="text"] {
       background: #1a1c1e; border: 1px solid var(--line); border-radius: 6px;
       padding: 6px 8px; outline: none; min-height: 40px;
     }
-    .app { height: 100%; display: grid; grid-template-rows: auto auto auto 1fr auto; }
-    .app.no-lib { grid-template-rows: auto auto 1fr auto; }
+    .app { height: 100%; display: grid; grid-template-rows: auto auto 1fr auto; }
     header {
       display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
       padding: var(--safe-t) var(--safe-r) 8px var(--safe-l);
@@ -69,7 +69,7 @@
     .out-dir.set { color: var(--ok); }
     .toolbar {
       display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      padding: 8px var(--safe-r) 8px var(--safe-l);
+      padding: 6px var(--safe-r) 6px var(--safe-l);
       background: #1b1d1f; border-bottom: 1px solid var(--line);
     }
     .toolbar .group {
@@ -83,53 +83,126 @@
     .ctrl { display: flex; align-items: center; gap: 6px; min-width: 140px; flex: 1 1 160px; }
     .ctrl label { color: var(--muted); font-size: 12px; flex: none; white-space: nowrap; }
     .ctrl .val { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 3.2em; }
-    .nav-panel {
+
+    .workspace {
+      position: relative;
+      display: flex;
+      min-height: 0; min-width: 0;
+      overflow: hidden;
+    }
+    .rail-backdrop {
+      display: none;
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 25;
+    }
+    .sidebar {
+      flex: 0 0 var(--rail);
+      width: var(--rail);
+      max-width: 46%;
+      min-width: 0;
+      display: flex;
+      flex-direction: row;
+      background: var(--panel);
+      border-right: 0;
+      min-height: 0;
+      z-index: 4;
+    }
+    .sidebar-inner {
+      flex: 1 1 auto;
+      min-width: 0; min-height: 0;
+      display: flex; flex-direction: column;
+    }
+    .split-rail, .split-pane {
+      position: relative;
+      flex: 0 0 6px;
+      width: 6px;
+      background: var(--line);
+      cursor: ew-resize;
+      touch-action: none;
+      z-index: 5;
+    }
+    .split-rail::before, .split-pane::before {
+      content: "";
+      position: absolute;
+      inset: 0 -16px;
+    }
+    .split-rail:hover, .split-pane:hover,
+    .split-rail.dragging, .split-pane.dragging { background: var(--accent); }
+    .rail-head {
+      flex: none;
+      padding: 6px 8px 8px;
+      border-bottom: 1px solid var(--line);
       display: flex; flex-direction: column; gap: 6px;
-      padding: 6px var(--safe-r) 8px var(--safe-l);
-      background: var(--panel); border-bottom: 1px solid var(--line);
     }
-    .nav-panel[hidden] { display: none !important; }
-    .nav-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .nav-now { font-weight: 700; min-width: 0; flex: 1 1 120px; }
-    .nav-now small { color: var(--muted); font-weight: 600; margin-left: 6px; }
-    .chips { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 0 4px; }
-    .chip {
-      flex: none; min-height: 40px; padding: 6px 12px; border-radius: 20px;
-      border: 1px solid var(--line); background: var(--panel-2); font-weight: 650; white-space: nowrap;
-    }
-    .chip.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
-    .chip.ok { box-shadow: inset 0 -3px 0 var(--ok); }
-    .chip.miss { color: var(--muted); }
+    .rail-title-row { display: flex; align-items: center; gap: 6px; }
+    .rail-title { font-weight: 800; font-size: 13px; flex: 1; min-width: 0; }
+    .rail-title small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+    .rail-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .nav-now { font-weight: 700; font-size: 12px; line-height: 1.35; min-width: 0; }
+    .nav-now small { display: block; color: var(--muted); font-weight: 600; margin-top: 2px; }
     .suggest {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
       background: #3a2a12; border: 1px solid #7a5a20; color: #ffd080;
-      border-radius: 8px; padding: 8px 10px; font-size: 13px;
+      border-radius: 8px; padding: 8px; font-size: 12px; margin: 6px 8px 0;
     }
     .suggest[hidden] { display: none !important; }
-    .photos-strip { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 0; }
-    .photo-card {
-      flex: none; width: 104px; background: var(--panel-2); border: 1px solid var(--line);
-      border-radius: 8px; padding: 4px; text-align: center;
+    .rail-list { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: 12px; }
+    .tree-group { border-bottom: 1px solid var(--line); }
+    .tree-head {
+      width: 100%; text-align: left; border-radius: 0; border: 0;
+      min-height: 44px; padding: 8px 10px;
+      background: transparent; font-weight: 700;
+      display: flex; align-items: center; gap: 8px;
     }
-    .photo-card.in-left { border-color: #6b8ecf; }
-    .photo-card.in-right { border-color: var(--accent); }
-    .photo-card canvas { width: 96px; height: 64px; display: block; border-radius: 5px; background: #111; }
-    .photo-card .meta {
-      color: var(--muted); font-size: 11px; line-height: 1.3; margin: 4px 0;
+    .tree-head.on { background: var(--accent-dim); color: var(--accent); }
+    .tree-head .mark {
+      width: 8px; height: 8px; border-radius: 50%; flex: none;
+      background: #555;
+    }
+    .tree-head.ok .mark { background: var(--ok); }
+    .tree-head .count { margin-left: auto; color: var(--muted); font-weight: 600; font-size: 12px; }
+    .tree-photo {
+      width: 100%; text-align: left; border-radius: 0; border: 0; border-left: 3px solid transparent;
+      min-height: 48px; padding: 4px 8px 4px 10px;
+      background: transparent;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .tree-photo.on {
+      background: var(--accent-dim);
+      border-left-color: var(--accent);
+    }
+    .tree-photo canvas {
+      width: 48px; height: 36px; flex: none;
+      border-radius: 4px; background: #111; display: block;
+    }
+    .tree-photo .meta {
+      min-width: 0; flex: 1;
+      font-size: 12px; line-height: 1.3;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .photo-card .meta b { color: var(--text); font-weight: 650; }
-    .photo-card .acts { display: flex; gap: 4px; }
-    .photo-card .acts button { flex: 1; min-height: 32px; padding: 4px 0; font-size: 11px; }
-    .panes { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; min-width: 0; }
-    .pane { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
-    .pane:last-child { border-right: 0; }
+    .tree-photo .meta b { color: var(--text); font-weight: 700; display: block; }
+    .tree-photo .meta span { color: var(--muted); }
+    .tree-photo .badge {
+      flex: none; min-width: 22px; height: 22px; border-radius: 11px;
+      background: var(--accent); color: #1a1106; font-weight: 800; font-size: 12px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; }
+    .panes { flex: 1; display: flex; min-width: 0; min-height: 0; }
+    .pane {
+      flex: 1 1 0;
+      min-width: 0; min-height: 0;
+      display: grid; grid-template-rows: auto 1fr;
+    }
+    .pane[hidden] { display: none !important; }
     .pane-bar {
       display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-      padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 52px;
+      padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 48px;
     }
     .pane-title { font-weight: 700; font-size: 13px; margin-right: 4px; }
     .pane-title small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+    .pane-title.is-crown { color: var(--accent); }
     .fname { color: var(--muted); font-size: 12px; min-width: 0; flex: 1 1 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .zoom-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
     .zoom-label { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 3.6em; text-align: right; }
@@ -155,11 +228,24 @@
     }
     kbd { background: #111; border: 1px solid #444; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: #ddd; font-size: 11px; }
     .help-wide { display: inline; }
+    .app.no-lib .sidebar,
+    .app.no-lib .btn-rail { display: none !important; }
     @media (max-width: 720px) { .help-wide { display: none; } .tagline { display: none; } }
-    @media (max-width: 560px) {
-      .panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-      .pane { border-right: 0; border-bottom: 1px solid var(--line); }
-      .pane:last-child { border-bottom: 0; }
+    /* Portrait / narrow: list becomes a drawer so photos stay large */
+    @media (max-width: 800px) and (orientation: portrait) {
+      .workspace.has-lib .sidebar {
+        position: absolute;
+        left: 0; top: 0; bottom: 0;
+        flex: none;
+        width: var(--rail);
+        max-width: min(360px, 86vw);
+        transform: translateX(-110%);
+        transition: transform .2s ease;
+        z-index: 30;
+        box-shadow: 6px 0 28px rgba(0,0,0,.5);
+      }
+      .workspace.has-lib.rail-open .sidebar { transform: none; }
+      .workspace.has-lib.rail-open .rail-backdrop { display: block; }
     }
   </style>
 </head>
@@ -168,9 +254,10 @@
   <div class="app no-lib" id="app">
     <header>
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.1.0">版本 1.1.0</span>
-      <div class="tagline">一次載入多張相，按編號配對；可喺樹冠加箭咀。只匯出已改相片。</div>
+      <span class="ver" id="appVersion" title="版本 1.2.0">版本 1.2.0</span>
+      <div class="tagline">左邊列表揀樹號；最多同時對比 3 張大相。可拖分隔線調欄寬。只匯出已改相片。</div>
       <div class="header-actions">
+        <button type="button" class="btn-rail" id="btnToggleRail" hidden>樹號列表</button>
         <div class="out-dir" id="outDirLabel">尚未揀輸出資料夾</div>
         <button type="button" id="btnPickOut" hidden>揀輸出資料夾</button>
         <button type="button" id="btnUndo" disabled title="Ctrl+Z">上一步</button>
@@ -180,103 +267,144 @@
     </header>
     <div class="toolbar">
       <div class="group">
-        <h3>載入相片</h3>
         <button type="button" id="btnOpenMany" class="primary">一次載入多張</button>
         <button type="button" id="btnOpenFolder">開啟資料夾</button>
         <button type="button" id="btnOpenWhole">開啟 Whole view</button>
         <button type="button" id="btnOpenCrown">開啟 Crown</button>
         <button type="button" id="btnClearLib" class="danger" disabled>清除全部相片</button>
       </div>
-      <div class="group" style="flex:1">
+      <div class="group">
         <h3>樹冠箭咀</h3>
         <button type="button" id="btnAddArrow">加箭咀</button>
         <button type="button" id="btnPlaceArrow" disabled>放入一支</button>
         <button type="button" id="btnDelArrow" class="danger" disabled>刪除選取</button>
         <button type="button" id="btnClearArrows" class="danger" disabled>清除全部</button>
-        <div class="ctrl" style="max-width:240px">
+        <div class="ctrl">
           <label for="annSize">大細</label>
           <input type="range" id="annSize" min="2" max="80" value="16" />
           <span class="val" id="annSizeLabel">16</span>
         </div>
-        <div class="ctrl" style="max-width:260px">
+        <div class="ctrl">
           <label for="annLen">長度</label>
           <input type="range" id="annLen" min="20" max="800" value="200" disabled />
           <span class="val" id="annLenLabel">—</span>
         </div>
-        <div class="ctrl" style="flex:0 0 auto; min-width:0">
+        <div class="ctrl" style="flex:0 0 auto;min-width:auto">
           <label for="annColor">顏色</label>
           <select id="annColor">
             <option value="#e53935" selected>紅色</option>
-            <option value="#ffe600">黃色</option>
+            <option value="#fb8c00">橙色</option>
+            <option value="#fdd835">黃色</option>
+            <option value="#43a047">綠色</option>
+            <option value="#1e88e5">藍色</option>
             <option value="#ffffff">白色</option>
-            <option value="#00e5ff">青色</option>
             <option value="#111111">黑色</option>
           </select>
         </div>
       </div>
     </div>
-    <div class="nav-panel" id="navPanel" hidden>
-      <div class="nav-row">
-        <button type="button" id="btnPrev" class="icon" title="上一號" aria-label="上一號">◀</button>
-        <button type="button" id="btnNext" class="icon" title="下一號" aria-label="下一號">▶</button>
-        <div class="nav-now" id="navNow">尚未選編號</div>
-        <button type="button" id="btnSwap" disabled>對調左右</button>
-        <button type="button" id="btnNear">同下一號對比</button>
-      </div>
-      <div class="chips" id="chips"></div>
-      <div class="suggest" id="suggest" hidden></div>
-      <div class="photos-strip" id="photoStrip"></div>
-    </div>
-    <div class="panes">
-      <section class="pane" id="paneWhole">
+    <div class="workspace" id="workspace">
+      <div class="rail-backdrop" id="railBackdrop"></div>
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-inner">
+          <div class="rail-head">
+            <div class="rail-title-row">
+              <div class="rail-title">樹編號 <small>最多 3 張對比</small></div>
+              <button type="button" class="icon small btn-rail" id="btnCloseRail" title="收起列表" aria-label="收起列表">×</button>
+            </div>
+            <div class="rail-nav">
+              <button type="button" id="btnPrev" class="icon" title="上一號" aria-label="上一號">◀</button>
+              <button type="button" id="btnNext" class="icon" title="下一號" aria-label="下一號">▶</button>
+              <button type="button" id="btnSwap" disabled>對調左右</button>
+              <button type="button" id="btnNear">同下一號對比</button>
+            </div>
+            <div class="nav-now" id="navNow">尚未選編號</div>
+          </div>
+          <div class="suggest" id="suggest" hidden></div>
+          <div class="rail-list" id="railList"></div>
+        </div>
+        <div class="split-rail" id="splitRail" title="拖移以調整列表闊度（雙擊重設）" role="separator" aria-orientation="vertical" aria-label="調整列表闊度"></div>
+      </aside>
+      <div class="main">
+        <div class="panes" id="panes">
+      <section class="pane" id="pane0">
         <div class="pane-bar">
-          <div class="pane-title">整棵樹 <small>Whole view</small></div>
-          <div class="fname" id="nameWhole">尚未載入</div>
+          <div class="pane-title" id="title0">整棵樹 <small>Whole view</small></div>
+          <div class="fname" id="name0">尚未載入</div>
           <div class="zoom-tools">
-            <span class="zoom-label" id="zoomWhole">—</span>
-            <button type="button" class="icon" id="btnZoomOutWhole" title="縮小" aria-label="縮小">−</button>
-            <button type="button" class="icon" id="btnZoomInWhole" title="放大" aria-label="放大">+</button>
-            <button type="button" id="btnFitWhole">適合</button>
-            <button type="button" id="btn100Whole" title="實際像素 100%">100%</button>
+            <span class="zoom-label" id="zoom0">—</span>
+            <button type="button" class="icon" id="btnZoomOut0" title="縮小" aria-label="縮小">−</button>
+            <button type="button" class="icon" id="btnZoomIn0" title="放大" aria-label="放大">+</button>
+            <button type="button" id="btnFit0">適合</button>
+            <button type="button" id="btn1000" title="實際像素 100%">100%</button>
+            <button type="button" class="icon small" id="btnUnslot0" title="從對比移走" aria-label="從對比移走">×</button>
           </div>
         </div>
-        <div class="pane-stage" id="stageWhole">
-          <canvas id="viewWhole"></canvas>
-          <div class="hint" id="hintWhole">
+        <div class="pane-stage" id="stage0">
+          <canvas id="view0"></canvas>
+          <div class="hint" id="hint0">
             <div>
               <strong>載入整棵樹相片</strong>
-              撳「一次載入多張」或把一堆相拖入頁面，亦可單獨「開啟 Whole view」。<br />可用雙指開合、按鈕或滾輪放大，放大後可拖移。
+              撳「一次載入多張」或把一堆相拖入頁面，亦可單獨「開啟 Whole view」。<br />可用雙指開合、按鈕或滾輪放大，放大後可拖移。拖分隔線可調欄寬。
             </div>
           </div>
         </div>
       </section>
-      <section class="pane" id="paneCrown">
+          <div class="split-pane" id="split0" title="拖移以調整相片欄闊度（雙擊平均分配）" role="separator" aria-orientation="vertical" aria-label="調整相片欄闊度"></div>
+      <section class="pane" id="pane1">
         <div class="pane-bar">
-          <div class="pane-title">樹冠 <small>Crown</small></div>
-          <div class="fname" id="nameCrown">尚未載入</div>
+          <div class="pane-title" id="title1">樹冠 <small>Crown</small></div>
+          <div class="fname" id="name1">尚未載入</div>
           <div class="zoom-tools">
-            <span class="zoom-label" id="zoomCrown">—</span>
-            <button type="button" class="icon" id="btnZoomOutCrown" title="縮小" aria-label="縮小">−</button>
-            <button type="button" class="icon" id="btnZoomInCrown" title="放大" aria-label="放大">+</button>
-            <button type="button" id="btnFitCrown">適合</button>
-            <button type="button" id="btn100Crown" title="實際像素 100%">100%</button>
+            <span class="zoom-label" id="zoom1">—</span>
+            <button type="button" class="icon" id="btnZoomOut1" title="縮小" aria-label="縮小">−</button>
+            <button type="button" class="icon" id="btnZoomIn1" title="放大" aria-label="放大">+</button>
+            <button type="button" id="btnFit1">適合</button>
+            <button type="button" id="btn1001" title="實際像素 100%">100%</button>
+            <button type="button" class="icon small" id="btnUnslot1" title="從對比移走" aria-label="從對比移走">×</button>
           </div>
         </div>
-        <div class="pane-stage" id="stageCrown">
-          <canvas id="viewCrown"></canvas>
-          <div class="hint" id="hintCrown">
+        <div class="pane-stage" id="stage1">
+          <canvas id="view1"></canvas>
+          <div class="hint" id="hint1">
             <div>
               <strong>載入樹冠相片</strong>
-              一次載入後會按檔名編號自動配對。只可以喺呢邊加箭咀；匯出時只會輸出已加箭咀嘅原相。
+              一次載入後會按檔名編號自動配對。只可以喺樹冠相加箭咀；匯出時只會輸出已加箭咀嘅原相。
             </div>
           </div>
         </div>
       </section>
+          <div class="split-pane" id="split1" title="拖移以調整相片欄闊度（雙擊平均分配）" role="separator" aria-orientation="vertical" aria-label="調整相片欄闊度" hidden></div>
+      <section class="pane" id="pane2">
+        <div class="pane-bar">
+          <div class="pane-title" id="title2">第三張</div>
+          <div class="fname" id="name2">尚未載入</div>
+          <div class="zoom-tools">
+            <span class="zoom-label" id="zoom2">—</span>
+            <button type="button" class="icon" id="btnZoomOut2" title="縮小" aria-label="縮小">−</button>
+            <button type="button" class="icon" id="btnZoomIn2" title="放大" aria-label="放大">+</button>
+            <button type="button" id="btnFit2">適合</button>
+            <button type="button" id="btn1002" title="實際像素 100%">100%</button>
+            <button type="button" class="icon small" id="btnUnslot2" title="從對比移走" aria-label="從對比移走">×</button>
+          </div>
+        </div>
+        <div class="pane-stage" id="stage2">
+          <canvas id="view2"></canvas>
+          <div class="hint" id="hint2">
+            <div>
+              <strong>加入第三張對比</strong>
+              喺左邊列表再揀一張相，最多同時對比 3 張。
+            </div>
+          </div>
+        </div>
+      </section>
+        </div>
+      </div>
     </div>
     <footer>
       <div id="status">相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號配對。</div>
       <div class="help-wide">
-        雙指開合放大 · 上一號／下一號切換 · 樹冠可加箭咀
+        左邊列表揀相（最多 3 張）· 拖分隔線調欄寬 · 樹冠可加箭咀
         · <kbd>Delete</kbd> 刪除選取
         · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步
       </div>
@@ -287,30 +415,54 @@
   <input type="file" id="fileWhole" accept="image/*" hidden />
   <input type="file" id="fileCrown" accept="image/*" hidden />
   <script>
-
   (function () {
-    const VERSION = "1.1.0";
+    const VERSION = "1.2.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
     const MAX_UNDO = 60;
+    const MAX_COMPARE = 3;
+    const RAIL_MIN = 168;
+    const RAIL_MAX = 400;
+    const RAIL_DEFAULT = 216;
+    const PANE_MIN = 128;
 
-    function makeSlot(id, viewId, stageId, nameId, zoomId) {
+    function makeSlot(index) {
       return {
-        id, name: "", photoId: null, src: null, w: 0, h: 0,
+        index, id: "p" + index,
+        name: "", photoId: null, src: null, w: 0, h: 0,
         scale: 1, panX: 0, panY: 0, fitScale: 1,
-        view: $(viewId), stage: $(stageId), nameEl: $(nameId), zoomEl: $(zoomId),
+        view: $("view" + index), stage: $("stage" + index),
+        nameEl: $("name" + index), zoomEl: $("zoom" + index),
+        titleEl: $("title" + index), hintEl: $("hint" + index),
+        paneEl: $("pane" + index),
         pointers: new Map(), pinch: null, drag: null, lastTap: null,
       };
     }
-    const slots = {
-      whole: makeSlot("whole", "viewWhole", "stageWhole", "nameWhole", "zoomWhole"),
-      crown: makeSlot("crown", "viewCrown", "stageCrown", "nameCrown", "zoomCrown"),
-    };
+    const slotList = [0, 1, 2].map(makeSlot);
     const library = [];
-    const state = { leftId: null, rightId: null, groupKey: null, mode: "same", addMode: false, size: 16, color: "#e53935", selectedId: null };
+    const state = {
+      compareIds: [],
+      groupKey: null,
+      mode: "same",
+      addMode: false,
+      size: 16,
+      color: "#e53935",
+      selectedId: null,
+      arrowPhotoId: null,
+      rail: RAIL_DEFAULT,
+      paneFracs: [1, 1],
+    };
     let outputDir = null;
     let photoSeq = 1;
+    let visibleCount = 2;
+    let splitDrag = null;
+    let railMq = null;
+
+    try {
+      const saved = parseInt(localStorage.getItem("wc-rail"), 10);
+      if (Number.isFinite(saved)) state.rail = Math.max(RAIL_MIN, Math.min(RAIL_MAX, saved));
+    } catch (e) {}
 
     function setStatus(msg) { $("status").textContent = msg; }
     function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
@@ -396,8 +548,10 @@
     window.parsePhotoName = parsePhotoName;
 
     function photoById(id) { return library.find((p) => p.id === id) || null; }
-    function leftPhoto() { return photoById(state.leftId); }
-    function rightPhoto() { return photoById(state.rightId); }
+    function comparePhotos() { return state.compareIds.map(photoById).filter(Boolean); }
+    function slotPhoto(slot) { return photoById(slot.photoId); }
+    function isCrownPhoto(photo) { return !!(photo && photo.role === "crown"); }
+    function slotIsCrown(slot) { return isCrownPhoto(slotPhoto(slot)); }
     function groupList() {
       const map = new Map();
       for (const p of library) {
@@ -462,14 +616,25 @@
       }
       return null;
     }
-    function arrowHost() {
-      const p = rightPhoto();
+    function ensureArrowFields(p) {
       if (!p) return null;
       if (!Array.isArray(p.arrows)) p.arrows = [];
       if (!Array.isArray(p.undo)) p.undo = [];
       if (!Array.isArray(p.redo)) p.redo = [];
       if (!p.seq) p.seq = 1;
       return p;
+    }
+    function arrowHost() {
+      let p = photoById(state.arrowPhotoId);
+      if (!p || p.role !== "crown" || state.compareIds.indexOf(p.id) < 0) {
+        p = comparePhotos().find((x) => x.role === "crown") || null;
+        state.arrowPhotoId = p ? p.id : null;
+      }
+      return ensureArrowFields(p);
+    }
+    function slotOfHost() {
+      const p = arrowHost();
+      return p ? slotList.find((s) => s.photoId === p.id) || null : null;
     }
     function currentArrows() { const p = arrowHost(); return p ? p.arrows : []; }
     function selectedArrow() {
@@ -504,13 +669,13 @@
       p.redo = [];
       syncUndoUI();
     }
-    function withUndo(fn) { pushUndo(); fn(); syncAnnUI(); drawPane(slots.crown); syncUndoUI(); }
+    function withUndo(fn) { pushUndo(); fn(); syncAnnUI(); drawAll(); syncUndoUI(); }
     function undo() {
       const p = arrowHost();
       if (!p || !p.undo.length) return;
       p.redo.push(snapshot());
       applySnapshot(p.undo.pop());
-      syncAnnUI(); drawPane(slots.crown); syncUndoUI();
+      syncAnnUI(); drawAll(); syncUndoUI();
       setStatus("已還原上一步");
     }
     function redo() {
@@ -518,7 +683,7 @@
       if (!p || !p.redo.length) return;
       p.undo.push(snapshot());
       applySnapshot(p.redo.pop());
-      syncAnnUI(); drawPane(slots.crown); syncUndoUI();
+      syncAnnUI(); drawAll(); syncUndoUI();
       setStatus("已重做");
     }
     function arrowLen(ar) { return Math.hypot(ar.x2 - ar.x1, ar.y2 - ar.y1); }
@@ -624,6 +789,7 @@
       return false;
     }
     function drawPane(slot) {
+      if (!slot.view || slot.paneEl.hidden) return;
       const cv = slot.view, ctx = cv.getContext("2d");
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       sizeView(slot);
@@ -633,16 +799,20 @@
       ctx.imageSmoothingEnabled = slot.scale < 4;
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(slot.src, slot.panX, slot.panY, slot.w * slot.scale, slot.h * slot.scale);
-      if (slot.id === "crown") {
+      const photo = slotPhoto(slot);
+      if (isCrownPhoto(photo) && photo.arrows && photo.arrows.length) {
         const xf = xfOf(slot);
-        for (const ar of currentArrows()) drawArrow(ctx, ar, xf);
-        const sel = selectedArrow();
-        if (sel) drawHandles(ctx, sel, xf);
+        for (const ar of photo.arrows) drawArrow(ctx, ar, xf);
+        if (state.arrowPhotoId === photo.id) {
+          const sel = selectedArrow();
+          if (sel) drawHandles(ctx, sel, xf);
+        }
       }
       updateZoomLabel(slot);
     }
-    function drawAll() { drawPane(slots.whole); drawPane(slots.crown); }
+    function drawAll() { for (const s of slotList) drawPane(s); }
     function onPaneResize(slot) {
+      if (slot.paneEl.hidden) return;
       if (!slot.src) { drawPane(slot); return; }
       const wasFit = Math.abs(slot.scale - slot.fitScale) < 0.04 * (slot.fitScale || 1);
       const cx = slot.view.clientWidth / 2, cy = slot.view.clientHeight / 2;
@@ -656,6 +826,363 @@
         drawPane(slot);
       }
     }
+    function resizeVisible() { for (const s of slotList) onPaneResize(s); }
+
+    function railDrawerMode() {
+      return !!(railMq && railMq.matches && library.length);
+    }
+    function applyRail() {
+      $("app").style.setProperty("--rail", Math.round(state.rail) + "px");
+    }
+    function saveRail() {
+      try { localStorage.setItem("wc-rail", String(Math.round(state.rail))); } catch (e) {}
+    }
+    function resetRail() {
+      state.rail = RAIL_DEFAULT;
+      applyRail();
+      saveRail();
+      resizeVisible();
+    }
+    function applyPaneFracs() {
+      const n = visibleCount;
+      if (state.paneFracs.length !== n) state.paneFracs = Array(n).fill(1);
+      const total = state.paneFracs.reduce((a, b) => a + b, 0) || n;
+      for (let i = 0; i < 3; i++) {
+        if (i < n) slotList[i].paneEl.style.flex = (state.paneFracs[i] / total) + " 1 0";
+        else slotList[i].paneEl.style.flex = "";
+      }
+      $("split0").hidden = n < 2;
+      $("split1").hidden = n < 3;
+    }
+    function equalizePanes() {
+      state.paneFracs = Array(visibleCount).fill(1);
+      applyPaneFracs();
+      resizeVisible();
+    }
+    function setVisibleCount(n) {
+      const next = clamp(n, 1, 3);
+      const changed = next !== visibleCount;
+      visibleCount = next;
+      if (changed || state.paneFracs.length !== next) state.paneFracs = Array(next).fill(1);
+      for (let i = 0; i < 3; i++) slotList[i].paneEl.hidden = i >= next;
+      applyPaneFracs();
+    }
+    function updateRailToggle() {
+      const has = library.length > 0;
+      const drawer = railDrawerMode();
+      $("btnToggleRail").hidden = !has || !drawer;
+      $("btnCloseRail").hidden = !drawer;
+      $("workspace").classList.toggle("has-lib", has);
+      if (!drawer) $("workspace").classList.remove("rail-open");
+      if (drawer) $("btnToggleRail").textContent = $("workspace").classList.contains("rail-open") ? "收起列表" : "樹號列表";
+    }
+    function openRail(open) {
+      $("workspace").classList.toggle("rail-open", !!open);
+      updateRailToggle();
+    }
+
+    function paneTitleHtml(photo, index, emptyTotal) {
+      if (!photo) {
+        if (index === 0) return "整棵樹 <small>Whole view</small>";
+        if (index === 1) return "樹冠 <small>Crown</small>";
+        return "第三張";
+      }
+      if (photo.role === "whole") return "整棵樹 <small>Whole view</small>";
+      if (photo.role === "crown") return "樹冠 <small>Crown</small>";
+      const label = photo.roleLabel || (photo.role === "unknown" ? "未標角度" : "相片");
+      return label.replace(/</g, "") + (photo.treeId ? " <small>" + photo.treeId.replace(/</g, "") + "</small>" : "");
+    }
+    function showPhotoInSlot(slot, photo) {
+      slot.photoId = photo ? photo.id : null;
+      const un = $("btnUnslot" + slot.index);
+      if (!photo) {
+        slot.src = null; slot.w = 0; slot.h = 0; slot.name = "";
+        slot.nameEl.textContent = "尚未載入"; slot.nameEl.title = "";
+        slot.titleEl.innerHTML = paneTitleHtml(null, slot.index);
+        slot.titleEl.classList.remove("is-crown");
+        slot.hintEl.hidden = false;
+        if (un) un.hidden = visibleCount <= 1 && !comparePhotos().length;
+        if (un) un.disabled = !state.compareIds.length;
+        drawPane(slot);
+        return;
+      }
+      slot.src = photo.src; slot.w = photo.w; slot.h = photo.h; slot.name = photo.name;
+      const bits = [photo.name, photo.w + " × " + photo.h];
+      if (photo.treeId) bits.unshift(photo.treeId);
+      if (photo.roleLabel) bits.push(photo.roleLabel);
+      slot.nameEl.textContent = bits.join("  ·  ");
+      slot.nameEl.title = photo.name;
+      slot.titleEl.innerHTML = paneTitleHtml(photo, slot.index);
+      slot.titleEl.classList.toggle("is-crown", photo.role === "crown");
+      slot.hintEl.hidden = true;
+      if (un) { un.hidden = false; un.disabled = false; }
+      restoreOrFit(slot);
+    }
+    function syncArrowHostAfterCompare() {
+      if (state.arrowPhotoId && state.compareIds.indexOf(state.arrowPhotoId) < 0) {
+        state.arrowPhotoId = null;
+        state.selectedId = null;
+      }
+      if (!state.arrowPhotoId) {
+        const c = comparePhotos().find((p) => p.role === "crown");
+        state.arrowPhotoId = c ? c.id : null;
+      }
+    }
+    function setCompareIds(ids, opts) {
+      const uniq = [];
+      for (const id of ids) {
+        if (id && photoById(id) && uniq.indexOf(id) < 0) uniq.push(id);
+        if (uniq.length >= MAX_COMPARE) break;
+      }
+      state.compareIds = uniq;
+      syncArrowHostAfterCompare();
+      if (!(opts && opts.silent)) showAssignment();
+    }
+    function toggleComparePhoto(photo) {
+      if (!photo) return;
+      const i = state.compareIds.indexOf(photo.id);
+      if (i >= 0) {
+        const next = state.compareIds.filter((id) => id !== photo.id);
+        if (state.arrowPhotoId === photo.id) { state.arrowPhotoId = null; state.selectedId = null; }
+        state.mode = "same";
+        setCompareIds(next);
+        setStatus("已從對比移走「" + (photo.treeId ? photo.treeId + " " : "") + (roleText(photo) || photo.name) + "」。而家 " + state.compareIds.length + " 張。");
+        return;
+      }
+      if (state.compareIds.length >= MAX_COMPARE) {
+        setStatus("最多同時對比 3 張相片。請先喺左邊列表取消其中一張（或撳相片欄右上角 ×），再揀新嘅相。");
+        return;
+      }
+      if (photo.treeId) state.groupKey = photo.treeId;
+      if (photo.role === "crown" && !state.arrowPhotoId) state.arrowPhotoId = photo.id;
+      state.mode = "same";
+      setCompareIds(state.compareIds.concat([photo.id]));
+      const n = state.compareIds.length;
+      setStatus(n >= 3
+        ? "而家對比 3 張相片（已到上限）。要換另一張，請先取消其中一張。"
+        : "已加入對比（而家 " + n + " 張）。最多同時 3 張。");
+    }
+    function removeCompareAt(index) {
+      if (index < 0 || index >= state.compareIds.length) return;
+      const p = photoById(state.compareIds[index]);
+      if (p) toggleComparePhoto(p);
+    }
+    function applyGroup(group, opts) {
+      if (!group) return;
+      state.mode = (opts && opts.mode) || "same";
+      if (state.mode === "near") { applyNearbyFrom(group); return; }
+      state.groupKey = group.key;
+      const sides = pickAutoSides(group);
+      const ids = [];
+      if (sides.left) ids.push(sides.left.id);
+      if (sides.right) ids.push(sides.right.id);
+      state.selectedId = null;
+      const crown = (sides.right && sides.right.role === "crown") ? sides.right
+        : ((sides.left && sides.left.role === "crown") ? sides.left : null);
+      state.arrowPhotoId = crown ? crown.id : null;
+      setCompareIds(ids);
+    }
+    function applyNearbyFrom(group) {
+      const list = numberedGroups();
+      if (!list.length) return;
+      let i = Math.max(0, list.findIndex((g) => g.key === (group && group.key)));
+      if (i < 0) i = 0;
+      const a = list[i];
+      const b = list[i + 1] || list[i - 1] || a;
+      state.mode = "near";
+      state.groupKey = a.key;
+      const sa = pickAutoSides(a);
+      const sb = pickAutoSides(b);
+      const ids = [];
+      const push = (p) => { if (p && ids.indexOf(p.id) < 0 && ids.length < MAX_COMPARE) ids.push(p.id); };
+      push(sa.left); push(sa.right);
+      if (b !== a) {
+        push(sb.right); push(sb.left);
+        for (const p of b.photos) push(p);
+      }
+      state.selectedId = null;
+      const host = ids.map(photoById).find((p) => p && p.role === "crown");
+      state.arrowPhotoId = host ? host.id : null;
+      setCompareIds(ids);
+    }
+    function showAssignment() {
+      const photos = comparePhotos();
+      const n = photos.length === 0 ? 2 : photos.length;
+      setVisibleCount(n);
+      for (let i = 0; i < 3; i++) {
+        if (i < n) showPhotoInSlot(slotList[i], photos[i] || null);
+        else {
+          slotList[i].photoId = null;
+          slotList[i].src = null;
+        }
+      }
+      renderLibraryUI();
+      syncAnnUI();
+      syncUndoUI();
+      statusReady();
+      requestAnimationFrame(resizeVisible);
+    }
+    function assignToIndex(photo, index) {
+      if (!photo) return;
+      const ids = state.compareIds.slice();
+      const prev = ids.indexOf(photo.id);
+      if (prev >= 0 && prev !== index) ids.splice(prev, 1);
+      if (index < ids.length) ids[index] = photo.id;
+      else if (ids.length < MAX_COMPARE) ids.push(photo.id);
+      else {
+        setStatus("最多同時對比 3 張相片。請先取消其中一張。");
+        return;
+      }
+      if (photo.treeId) state.groupKey = photo.treeId;
+      if (photo.role === "crown") state.arrowPhotoId = photo.id;
+      state.mode = "same";
+      state.selectedId = null;
+      setCompareIds(ids);
+    }
+    function swapSides() {
+      if (state.compareIds.length < 2) return;
+      const ids = state.compareIds.slice();
+      const t = ids[0]; ids[0] = ids[1]; ids[1] = t;
+      state.selectedId = null;
+      setCompareIds(ids, { silent: true });
+      showAssignment();
+    }
+    function stepGroup(dir) {
+      const list = state.mode === "near" ? numberedGroups() : groupList();
+      if (!list.length) return;
+      let i = list.findIndex((g) => g.key === state.groupKey);
+      if (i < 0) i = 0;
+      i = clamp(i + dir, 0, list.length - 1);
+      if (state.mode === "near") applyNearbyFrom(list[i]);
+      else applyGroup(list[i]);
+    }
+    function roleText(p) { return p.roleLabel || (p.role === "unknown" ? "未標角度" : p.role); }
+
+    function renderLibraryUI() {
+      const has = library.length > 0;
+      $("app").classList.toggle("no-lib", !has);
+      $("workspace").classList.toggle("has-lib", has);
+      $("btnClearLib").disabled = !has;
+      updateRailToggle();
+      const listEl = $("railList");
+      if (!has) {
+        listEl.innerHTML = "";
+        $("suggest").hidden = true;
+        $("navNow").textContent = "尚未選編號";
+        $("btnSwap").disabled = true;
+        $("btnPrev").disabled = true;
+        $("btnNext").disabled = true;
+        $("btnNear").classList.remove("tool-on");
+        return;
+      }
+      const groups = groupList();
+      const photos = comparePhotos();
+      listEl.innerHTML = "";
+      for (const g of groups) {
+        const block = document.createElement("div");
+        block.className = "tree-group";
+        const head = document.createElement("button");
+        head.type = "button";
+        head.className = "tree-head";
+        const complete = g.key !== "__none__" && groupComplete(g);
+        if (complete) head.classList.add("ok");
+        if (g.photos.some((p) => state.compareIds.indexOf(p.id) >= 0)) head.classList.add("on");
+        const mark = document.createElement("span");
+        mark.className = "mark";
+        const name = document.createElement("span");
+        name.textContent = g.key === "__none__" ? "未識別" : g.treeId;
+        const count = document.createElement("span");
+        count.className = "count";
+        count.textContent = g.photos.length + " 張";
+        head.appendChild(mark); head.appendChild(name); head.appendChild(count);
+        head.title = g.photos.map((p) => p.name).join("\n");
+        head.addEventListener("click", () => applyGroup(g));
+        block.appendChild(head);
+        for (const p of g.photos) {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "tree-photo";
+          const sel = state.compareIds.indexOf(p.id);
+          if (sel >= 0) row.classList.add("on");
+          const cv = document.createElement("canvas");
+          cv.width = 48; cv.height = 36;
+          const ctx = cv.getContext("2d");
+          const sc = Math.min(48 / p.w, 36 / p.h);
+          const dw = p.w * sc, dh = p.h * sc;
+          ctx.drawImage(p.src, (48 - dw) / 2, (36 - dh) / 2, dw, dh);
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          const b = document.createElement("b");
+          b.textContent = roleText(p) || p.name;
+          const s = document.createElement("span");
+          s.textContent = p.name;
+          meta.appendChild(b); meta.appendChild(s);
+          meta.title = p.name;
+          row.appendChild(cv); row.appendChild(meta);
+          if (sel >= 0) {
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.textContent = String(sel + 1);
+            row.appendChild(badge);
+          }
+          row.addEventListener("click", () => toggleComparePhoto(p));
+          block.appendChild(row);
+        }
+        listEl.appendChild(block);
+      }
+      const onHead = listEl.querySelector(".tree-head.on");
+      if (onHead) onHead.scrollIntoView({ block: "nearest", behavior: "smooth" });
+
+      const g = currentGroup();
+      let now = "尚未選編號";
+      if (photos.length) {
+        const bits = photos.map((p) => (p.treeId || "無編號") + " " + (roleText(p) || ""));
+        const trees = [];
+        for (const p of photos) {
+          const id = p.treeId || "無編號";
+          if (trees.indexOf(id) < 0) trees.push(id);
+        }
+        if (state.mode === "near") now = "相近號碼對比";
+        else if (trees.length) now = "現正對比 " + trees.join("、");
+        else now = "對比 " + photos.length + " 張";
+        $("navNow").innerHTML = now + "<small>" + bits.join("　·　") + "</small>";
+      } else {
+        $("navNow").textContent = g ? (g.key === "__none__" ? "未識別檔名" : g.treeId) : "尚未選編號";
+      }
+      $("btnSwap").disabled = photos.length < 2;
+      $("btnNear").classList.toggle("tool-on", state.mode === "near");
+      $("btnPrev").disabled = groups.length < 2;
+      $("btnNext").disabled = groups.length < 2;
+
+      const sug = $("suggest");
+      if (state.mode === "same" && g && g.key !== "__none__" && photos.length < 2) {
+        const sides = pickAutoSides(g);
+        const miss = !sides.left || !photos.some((p) => p.role === "whole") ? "left"
+          : ((!sides.right || !photos.some((p) => p.role === "crown")) ? "right" : null);
+        const rec = miss ? suggestNearby(g, miss) : null;
+        if (rec && state.compareIds.indexOf(rec.photo.id) < 0) {
+          sug.hidden = false;
+          sug.innerHTML = "";
+          const span = document.createElement("span");
+          span.textContent = g.treeId + " 未有齊一對。可以用相近嘅「" + (rec.photo.treeId || rec.photo.name) + "」（" + roleText(rec.photo) + "）加入對比？";
+          const yes = document.createElement("button");
+          yes.type = "button"; yes.className = "primary"; yes.textContent = "用呢張";
+          yes.addEventListener("click", () => toggleComparePhoto(rec.photo));
+          const no = document.createElement("button");
+          no.type = "button"; no.textContent = "不用";
+          no.addEventListener("click", () => { sug.hidden = true; });
+          sug.appendChild(span); sug.appendChild(yes); sug.appendChild(no);
+        } else sug.hidden = true;
+      } else sug.hidden = true;
+    }
+    function statusReady() {
+      const n = library.length;
+      const e = editedPhotos().length;
+      const c = state.compareIds.length;
+      setStatus("相片只留在此裝置，唔會上傳。已載入 " + n + " 張，而家對比 " + c + " 張（最多 3 張）。" +
+        (e ? "　" + e + " 張已加箭咀，可匯出。" : "　尚未有已改相片。"));
+    }
+
     function isImageFile(file) {
       if (!file) return false;
       if (file.type && file.type.indexOf("image/") === 0) return true;
@@ -711,11 +1238,20 @@
         }
       }
       for (const p of added) library.push(p);
-      if (assign === "whole" && added.length) state.leftId = added[0].id;
-      if (assign === "crown" && added.length) { state.rightId = added[0].id; state.selectedId = null; }
-      if (!assign || assign === "auto") autoSelectAfterLoad(added);
-      else if (added[0] && added[0].treeId) state.groupKey = added[0].treeId;
-      showAssignment();
+      if (assign === "whole" && added.length) assignToIndex(added[0], 0);
+      else if (assign === "crown" && added.length) {
+        const idx = Math.min(Math.max(state.compareIds.length, 1), MAX_COMPARE - 1);
+        assignToIndex(added[0], state.compareIds.length ? Math.min(idx, state.compareIds.length) : 0);
+        if (added[0].role !== "crown") added[0].role = "crown", added[0].roleLabel = added[0].roleLabel || "Crown";
+        state.arrowPhotoId = added[0].id;
+        showAssignment();
+      } else if (assign === "slot" && added.length) {
+        const idx = opts.slotIndex == null ? state.compareIds.length : opts.slotIndex;
+        assignToIndex(added[0], clamp(idx, 0, MAX_COMPARE - 1));
+      } else {
+        autoSelectAfterLoad(added);
+        showAssignment();
+      }
       return added;
     }
     function autoSelectAfterLoad(added) {
@@ -723,290 +1259,13 @@
       const complete = groups.find((g) => g.key !== "__none__" && groupComplete(g));
       const withId = groups.find((g) => g.key !== "__none__");
       const pick = complete || withId || groups[0];
-      if (pick) applyGroup(pick, { keepMode: false });
-      else if (added && added.length) {
-        state.leftId = added[0].id;
-        state.rightId = added[1] ? added[1].id : null;
-        state.groupKey = added[0].treeId || "__none__";
-      }
-    }
-    function showPhotoInSlot(slot, photo) {
-      slot.photoId = photo ? photo.id : null;
-      if (!photo) {
-        slot.src = null; slot.w = 0; slot.h = 0; slot.name = "";
-        slot.nameEl.textContent = "尚未載入"; slot.nameEl.title = "";
-        (slot.id === "whole" ? $("hintWhole") : $("hintCrown")).hidden = false;
-        drawPane(slot);
+      if (pick) {
+        applyGroup(pick);
         return;
       }
-      slot.src = photo.src; slot.w = photo.w; slot.h = photo.h; slot.name = photo.name;
-      const bits = [photo.name, photo.w + " × " + photo.h];
-      if (photo.treeId) bits.unshift(photo.treeId);
-      if (photo.roleLabel) bits.push(photo.roleLabel);
-      slot.nameEl.textContent = bits.join("  ·  ");
-      slot.nameEl.title = photo.name;
-      (slot.id === "whole" ? $("hintWhole") : $("hintCrown")).hidden = true;
-      restoreOrFit(slot);
-    }
-    function applyGroup(group, opts) {
-      if (!group) return;
-      state.mode = (opts && opts.mode) || (opts && opts.keepMode ? state.mode : "same");
-      if (state.mode === "near") { applyNearbyFrom(group); return; }
-      state.groupKey = group.key;
-      const sides = pickAutoSides(group);
-      state.leftId = sides.left ? sides.left.id : null;
-      state.rightId = sides.right ? sides.right.id : null;
-      state.selectedId = null;
-      showAssignment();
-    }
-    function applyNearbyFrom(group) {
-      const list = numberedGroups();
-      if (!list.length) return;
-      let i = Math.max(0, list.findIndex((g) => g.key === (group && group.key)));
-      if (i < 0) i = 0;
-      const a = list[i];
-      const b = list[i + 1] || list[i - 1] || a;
-      state.mode = "near";
-      state.groupKey = a.key;
-      const sa = pickAutoSides(a);
-      const sb = pickAutoSides(b);
-      const left = sa.left || sa.right || a.photos[0] || null;
-      let right = null;
-      if (b !== a) right = sb.right || (sb.left && sb.left !== left ? sb.left : null) || b.photos.find((p) => p !== left) || b.photos[0] || null;
-      state.leftId = left ? left.id : null;
-      state.rightId = right ? right.id : null;
-      state.selectedId = null;
-      showAssignment();
-    }
-    function showAssignment() {
-      showPhotoInSlot(slots.whole, leftPhoto());
-      showPhotoInSlot(slots.crown, rightPhoto());
-      renderLibraryUI();
-      syncAnnUI();
-      syncUndoUI();
-      statusReady();
-    }
-    function assignToSide(photo, side) {
-      if (!photo) return;
-      if (side === "left") {
-        if (state.rightId === photo.id) state.rightId = state.leftId;
-        state.leftId = photo.id;
-      } else {
-        if (state.leftId === photo.id) state.leftId = state.rightId;
-        state.rightId = photo.id;
-        state.selectedId = null;
-      }
-      if (photo.treeId) state.groupKey = photo.treeId;
-      showAssignment();
-    }
-    function swapSides() {
-      const a = state.leftId;
-      state.leftId = state.rightId;
-      state.rightId = a;
-      state.selectedId = null;
-      showAssignment();
-    }
-    function stepGroup(dir) {
-      const list = state.mode === "near" ? numberedGroups() : groupList();
-      if (!list.length) return;
-      let i = list.findIndex((g) => g.key === state.groupKey);
-      if (i < 0) i = 0;
-      i = clamp(i + dir, 0, list.length - 1);
-      if (state.mode === "near") applyNearbyFrom(list[i]);
-      else applyGroup(list[i], { keepMode: true });
-    }
-    function roleText(p) { return p.roleLabel || (p.role === "unknown" ? "未標角度" : p.role); }
-
-    function renderLibraryUI() {
-      const has = library.length > 0;
-      $("app").classList.toggle("no-lib", !has);
-      $("navPanel").hidden = !has;
-      $("btnClearLib").disabled = !has;
-      if (!has) { $("chips").innerHTML = ""; $("photoStrip").innerHTML = ""; $("suggest").hidden = true; return; }
-      const groups = groupList();
-      const chips = $("chips");
-      chips.innerHTML = "";
-      for (const g of groups) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "chip";
-        const complete = g.key !== "__none__" && groupComplete(g);
-        btn.classList.add(complete ? "ok" : "miss");
-        if (g.key === state.groupKey) btn.classList.add("on");
-        btn.textContent = g.key === "__none__" ? ("未識別 " + g.photos.length) : (g.treeId + (complete ? "" : " ·" + g.photos.length));
-        btn.title = g.photos.map((p) => p.name).join("\n");
-        btn.addEventListener("click", () => applyGroup(g, { keepMode: false }));
-        chips.appendChild(btn);
-      }
-      const on = chips.querySelector(".chip.on");
-      if (on) on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-
-      const g = currentGroup();
-      const left = leftPhoto();
-      const right = rightPhoto();
-      let now = "尚未選編號";
-      if (state.mode === "near" && left && right) now = (left.treeId || left.name) + "  ↔  " + (right.treeId || right.name);
-      else if (g) now = g.key === "__none__" ? "未識別檔名" : ("現正對比 " + g.treeId);
-      const extra = [];
-      if (left) extra.push("左：" + (left.treeId || left.name));
-      if (right) extra.push("右：" + (right.treeId || right.name));
-      $("navNow").innerHTML = now + (extra.length ? "<small>" + extra.join("　") + "</small>" : "");
-      $("btnSwap").disabled = !left && !right;
-      $("btnNear").classList.toggle("tool-on", state.mode === "near");
-      $("btnPrev").disabled = groups.length < 2;
-      $("btnNext").disabled = groups.length < 2;
-
-      const sug = $("suggest");
-      if (state.mode === "same" && g && g.key !== "__none__") {
-        const miss = !left ? "left" : (!right ? "right" : null);
-        const rec = miss ? suggestNearby(g, miss) : null;
-        if (rec) {
-          const side = miss === "left" ? "左邊 Whole view" : "右邊 Crown";
-          sug.hidden = false;
-          sug.innerHTML = "";
-          const span = document.createElement("span");
-          span.textContent = g.treeId + " 未有齊一對。可以用相近嘅「" + (rec.photo.treeId || rec.photo.name) + "」（" + roleText(rec.photo) + "）放去" + side + "？";
-          const yes = document.createElement("button");
-          yes.type = "button"; yes.className = "primary"; yes.textContent = "用呢張";
-          yes.addEventListener("click", () => assignToSide(rec.photo, miss));
-          const no = document.createElement("button");
-          no.type = "button"; no.textContent = "不用";
-          no.addEventListener("click", () => { sug.hidden = true; });
-          sug.appendChild(span); sug.appendChild(yes); sug.appendChild(no);
-        } else sug.hidden = true;
-      } else sug.hidden = true;
-
-      const strip = $("photoStrip");
-      strip.innerHTML = "";
-      const shown = [];
-      const seen = new Set();
-      const push = (p) => { if (p && !seen.has(p.id)) { seen.add(p.id); shown.push(p); } };
-      if (g) g.photos.forEach(push);
-      if (left) push(left);
-      if (right) push(right);
-      if (g && g.key !== "__none__") {
-        const none = groupByKey("__none__");
-        if (none) none.photos.forEach(push);
-      }
-      for (const p of shown) {
-        const card = document.createElement("div");
-        card.className = "photo-card";
-        if (p.id === state.leftId) card.classList.add("in-left");
-        if (p.id === state.rightId) card.classList.add("in-right");
-        const cv = document.createElement("canvas");
-        cv.width = 96; cv.height = 64;
-        const ctx = cv.getContext("2d");
-        const sc = Math.min(96 / p.w, 64 / p.h);
-        const dw = p.w * sc, dh = p.h * sc;
-        ctx.drawImage(p.src, (96 - dw) / 2, (64 - dh) / 2, dw, dh);
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        meta.innerHTML = "<b>" + (p.treeId || "無編號") + "</b><br>" + (roleText(p) || p.name);
-        meta.title = p.name;
-        const acts = document.createElement("div");
-        acts.className = "acts";
-        const bL = document.createElement("button");
-        bL.type = "button"; bL.className = "small"; bL.textContent = "放左";
-        bL.addEventListener("click", () => assignToSide(p, "left"));
-        const bR = document.createElement("button");
-        bR.type = "button"; bR.className = "small"; bR.textContent = "放右";
-        bR.addEventListener("click", () => assignToSide(p, "right"));
-        acts.appendChild(bL); acts.appendChild(bR);
-        card.appendChild(cv); card.appendChild(meta); card.appendChild(acts);
-        strip.appendChild(card);
-      }
-    }
-    function statusReady() {
-      const n = library.length;
-      const e = editedPhotos().length;
-      const w = leftPhoto() ? "左已有相" : "左邊空白";
-      const c = rightPhoto() ? "右已有相" : "右邊空白";
-      setStatus("相片只留在此裝置，唔會上傳。已載入 " + n + " 張（" + w + "，" + c + "）。" +
-        (e ? "　" + e + " 張已加箭咀，可匯出。" : "　尚未有已改相片。"));
-    }
-    function pointerPos(canvas, ev) {
-      const r = canvas.getBoundingClientRect();
-      return [ev.clientX - r.left, ev.clientY - r.top];
-    }
-    function distToSeg(px, py, x1, y1, x2, y2) {
-      const dx = x2 - x1, dy = y2 - y1;
-      const l2 = dx * dx + dy * dy;
-      if (l2 < 1e-8) return Math.hypot(px - x1, py - y1);
-      let t = clamp(((px - x1) * dx + (py - y1) * dy) / l2, 0, 1);
-      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-    }
-    function hitHandle(slot, px, py) {
-      const sh = selectedArrow();
-      if (!sh || slot.id !== "crown") return null;
-      for (const h of arrowHandles(sh)) {
-        const [x, y] = imgToView(slot, h.x, h.y);
-        if (Math.abs(px - x) <= HANDLE_HIT && Math.abs(py - y) <= HANDLE_HIT) return { shape: sh, handle: h.name };
-      }
-      return null;
-    }
-    function hitArrowAt(slot, px, py) {
-      if (slot.id !== "crown") return null;
-      const [ix, iy] = viewToImg(slot, px, py);
-      const list = currentArrows();
-      for (let i = list.length - 1; i >= 0; i--) {
-        const sh = list[i];
-        const tol = Math.max(sh.size * 1.6, 12 / slot.scale);
-        if (distToSeg(ix, iy, sh.x1, sh.y1, sh.x2, sh.y2) <= tol) return sh;
-      }
-      return null;
-    }
-    function applyHandle(sh, name, ix, iy) {
-      if (name === "p1") { sh.x1 = ix; sh.y1 = iy; }
-      if (name === "p2") { sh.x2 = ix; sh.y2 = iy; }
-      if (arrowLen(sh) < MIN_ARROW) {
-        const dx = sh.x2 - sh.x1, dy = sh.y2 - sh.y1;
-        const cur = Math.hypot(dx, dy);
-        const ux = cur > 1e-6 ? dx / cur : 1, uy = cur > 1e-6 ? dy / cur : 0;
-        if (name === "p1") { sh.x1 = sh.x2 - ux * MIN_ARROW; sh.y1 = sh.y2 - uy * MIN_ARROW; }
-        else { sh.x2 = sh.x1 + ux * MIN_ARROW; sh.y2 = sh.y1 + uy * MIN_ARROW; }
-      }
-    }
-    function newArrow(x1, y1, x2, y2) {
-      const p = arrowHost();
-      if (!p) return null;
-      return { id: "a" + (p.seq++), x1, y1, x2, y2, size: state.size, color: state.color };
-    }
-    function placeDefaultArrow() {
-      const slot = slots.crown;
-      if (!slot.src || !arrowHost()) return;
-      const [ix, iy] = viewToImg(slot, slot.view.clientWidth / 2, slot.view.clientHeight / 2);
-      const len = Math.min(Math.max(slot.w, slot.h) * 0.18, 280);
-      withUndo(() => {
-        const ar = newArrow(ix - len / 2, iy, ix + len / 2, iy);
-        if (!ar) return;
-        arrowHost().arrows.push(ar);
-        state.selectedId = ar.id;
-        state.addMode = false;
-      });
-      setStatus("已放入一支箭咀。拉兩端白點可改方向同長度，拖箭身可移動。");
-    }
-    function syncAnnUI() {
-      $("btnAddArrow").classList.toggle("tool-on", state.addMode);
-      slots.crown.stage.classList.toggle("add-mode", state.addMode);
-      const sel = selectedArrow();
-      $("btnDelArrow").disabled = !sel;
-      $("btnClearArrows").disabled = !currentArrows().length;
-      $("btnPlaceArrow").disabled = !slots.crown.src;
-      $("annSize").value = String(sel ? sel.size : state.size);
-      $("annSizeLabel").textContent = String(sel ? sel.size : state.size);
-      if (sel) {
-        const opt = [...$("annColor").options].some((o) => o.value === sel.color);
-        if (opt) $("annColor").value = sel.color;
-        const len = Math.round(arrowLen(sel));
-        const maxL = Math.max(800, Math.round(Math.hypot(slots.crown.w, slots.crown.h)));
-        $("annLen").disabled = false;
-        $("annLen").max = String(maxL);
-        $("annLen").value = String(clamp(len, MIN_ARROW, maxL));
-        $("annLenLabel").textContent = len + " px";
-      } else {
-        $("annColor").value = state.color;
-        $("annLen").disabled = true;
-        $("annLenLabel").textContent = "—";
+      if (added && added.length) {
+        state.groupKey = added[0].treeId || "__none__";
+        setCompareIds(added.slice(0, 2).map((p) => p.id), { silent: true });
       }
     }
 
@@ -1045,12 +1304,13 @@
       slot.pointers.set(ev.pointerId, [x, y]);
       if (slot.pointers.size >= 2) { startPinch(slot); drawPane(slot); return; }
       if (!slot.src) return;
-      if (maybeDoubleTap(slot, x, y, ev) && !(state.addMode && slot.id === "crown")) {
+      if (slotIsCrown(slot)) setArrowHostFromSlot(slot);
+      if (maybeDoubleTap(slot, x, y, ev) && !(state.addMode && slotIsCrown(slot))) {
         toggleZoomAt(slot, x, y);
         slot.drag = { type: "ignore" };
         return;
       }
-      if (slot.id === "crown") {
+      if (slotIsCrown(slot)) {
         const h = hitHandle(slot, x, y);
         if (h) {
           pushUndo();
@@ -1081,6 +1341,103 @@
       }
       slot.drag = { type: "pan", lastX: x, lastY: y };
       slot.stage.classList.add("panning");
+    }
+    function setArrowHostFromSlot(slot) {
+      const p = slotPhoto(slot);
+      if (isCrownPhoto(p)) {
+        if (state.arrowPhotoId !== p.id) {
+          state.arrowPhotoId = p.id;
+          state.selectedId = null;
+          syncAnnUI();
+        }
+      }
+    }
+    function pointerPos(canvas, ev) {
+      const r = canvas.getBoundingClientRect();
+      return [ev.clientX - r.left, ev.clientY - r.top];
+    }
+    function distToSeg(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1e-8) return Math.hypot(px - x1, py - y1);
+      let t = clamp(((px - x1) * dx + (py - y1) * dy) / l2, 0, 1);
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+    function hitHandle(slot, px, py) {
+      const sh = selectedArrow();
+      if (!sh || !slotIsCrown(slot) || slotPhoto(slot).id !== state.arrowPhotoId) return null;
+      for (const h of arrowHandles(sh)) {
+        const [x, y] = imgToView(slot, h.x, h.y);
+        if (Math.abs(px - x) <= HANDLE_HIT && Math.abs(py - y) <= HANDLE_HIT) return { shape: sh, handle: h.name };
+      }
+      return null;
+    }
+    function hitArrowAt(slot, px, py) {
+      if (!slotIsCrown(slot)) return null;
+      const photo = slotPhoto(slot);
+      const list = photo && photo.arrows ? photo.arrows : [];
+      const [ix, iy] = viewToImg(slot, px, py);
+      for (let i = list.length - 1; i >= 0; i--) {
+        const sh = list[i];
+        const tol = Math.max(sh.size * 1.6, 12 / slot.scale);
+        if (distToSeg(ix, iy, sh.x1, sh.y1, sh.x2, sh.y2) <= tol) return sh;
+      }
+      return null;
+    }
+    function applyHandle(sh, name, ix, iy) {
+      if (name === "p1") { sh.x1 = ix; sh.y1 = iy; }
+      if (name === "p2") { sh.x2 = ix; sh.y2 = iy; }
+      if (arrowLen(sh) < MIN_ARROW) {
+        const dx = sh.x2 - sh.x1, dy = sh.y2 - sh.y1;
+        const cur = Math.hypot(dx, dy);
+        const ux = cur > 1e-6 ? dx / cur : 1, uy = cur > 1e-6 ? dy / cur : 0;
+        if (name === "p1") { sh.x1 = sh.x2 - ux * MIN_ARROW; sh.y1 = sh.y2 - uy * MIN_ARROW; }
+        else { sh.x2 = sh.x1 + ux * MIN_ARROW; sh.y2 = sh.y1 + uy * MIN_ARROW; }
+      }
+    }
+    function newArrow(x1, y1, x2, y2) {
+      const p = arrowHost();
+      if (!p) return null;
+      return { id: "a" + (p.seq++), x1, y1, x2, y2, size: state.size, color: state.color };
+    }
+    function placeDefaultArrow() {
+      const slot = slotOfHost() || slotList.find(slotIsCrown);
+      if (!slot || !slot.src || !arrowHost()) return;
+      const [ix, iy] = viewToImg(slot, slot.view.clientWidth / 2, slot.view.clientHeight / 2);
+      const len = Math.min(Math.max(slot.w, slot.h) * 0.18, 280);
+      withUndo(() => {
+        const ar = newArrow(ix - len / 2, iy, ix + len / 2, iy);
+        if (!ar) return;
+        arrowHost().arrows.push(ar);
+        state.selectedId = ar.id;
+        state.addMode = false;
+      });
+      setStatus("已放入一支箭咀。拉兩端白點可改方向同長度，拖箭身可移動。");
+    }
+    function syncAnnUI() {
+      $("btnAddArrow").classList.toggle("tool-on", state.addMode);
+      for (const s of slotList) s.stage.classList.toggle("add-mode", state.addMode && slotIsCrown(s));
+      const sel = selectedArrow();
+      const hostSlot = slotOfHost();
+      $("btnDelArrow").disabled = !sel;
+      $("btnClearArrows").disabled = !currentArrows().length;
+      $("btnPlaceArrow").disabled = !hostSlot || !hostSlot.src;
+      $("annSize").value = String(sel ? sel.size : state.size);
+      $("annSizeLabel").textContent = String(sel ? sel.size : state.size);
+      if (sel && hostSlot) {
+        const opt = [...$("annColor").options].some((o) => o.value === sel.color);
+        if (opt) $("annColor").value = sel.color;
+        const len = Math.round(arrowLen(sel));
+        const maxL = Math.max(800, Math.round(Math.hypot(hostSlot.w, hostSlot.h)));
+        $("annLen").disabled = false;
+        $("annLen").max = String(maxL);
+        $("annLen").value = String(clamp(len, MIN_ARROW, maxL));
+        $("annLenLabel").textContent = len + " px";
+      } else {
+        $("annColor").value = state.color;
+        $("annLen").disabled = true;
+        $("annLenLabel").textContent = "—";
+      }
     }
     function onPointerMove(slot, ev) {
       if (!slot.pointers.has(ev.pointerId)) return;
@@ -1143,7 +1500,7 @@
       }
       const drag = slot.drag;
       if (drag && drag.type === "draw") {
-        if (arrowLen(drag.shape) < MIN_ARROW) setArrowLen(drag.shape, Math.max(80, Math.min(slots.crown.w, slots.crown.h) * 0.12));
+        if (arrowLen(drag.shape) < MIN_ARROW) setArrowLen(drag.shape, Math.max(80, Math.min(slot.w, slot.h) * 0.12));
         state.addMode = false;
         syncAnnUI(); drawPane(slot);
         setStatus("已加箭咀。拉兩端白點改方向同長度；匯出只會輸出已改嘅樹冠原相。");
@@ -1180,7 +1537,7 @@
         stage.classList.remove("dragover");
         const files = ev.dataTransfer && ev.dataTransfer.files;
         if (!files || !files.length) return;
-        if (files.length === 1) addFiles(files, { assign: slot.id === "whole" ? "whole" : "crown" });
+        if (files.length === 1) addFiles(files, { assign: "slot", slotIndex: slot.index });
         else addFiles(files, { assign: "auto" });
       });
     }
@@ -1374,15 +1731,77 @@
       if (!library.length) return;
       if (!window.confirm("清除全部已載入相片同箭咀？此操作不能還原。")) return;
       library.splice(0, library.length);
-      state.leftId = state.rightId = state.groupKey = state.selectedId = null;
+      state.compareIds = [];
+      state.groupKey = state.selectedId = state.arrowPhotoId = null;
       state.mode = "same";
       state.addMode = false;
       showAssignment();
       setStatus("已清除全部相片。相片只留在此裝置，未匯出嘅改動已經唔見。");
     }
+
+    function endSplitDrag() {
+      if (!splitDrag) return;
+      const el = splitDrag.el;
+      if (el) el.classList.remove("dragging");
+      if (splitDrag.kind === "rail") saveRail();
+      splitDrag = null;
+      document.body.style.cursor = "";
+      resizeVisible();
+    }
+    function onSplitPointerDown(kind, ev, paneIndex) {
+      if (ev.button != null && ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const el = ev.currentTarget;
+      try { el.setPointerCapture(ev.pointerId); } catch (err) {}
+      el.classList.add("dragging");
+      document.body.style.cursor = "ew-resize";
+      if (kind === "rail") {
+        splitDrag = { kind, pointerId: ev.pointerId, startX: ev.clientX, startRail: state.rail, el, lastTap: el._lastTap };
+        const now = performance.now();
+        if (el._lastTap && now - el._lastTap < 350) { resetRail(); endSplitDrag(); return; }
+        el._lastTap = now;
+        return;
+      }
+      const a = slotList[paneIndex].paneEl.getBoundingClientRect().width;
+      const b = slotList[paneIndex + 1].paneEl.getBoundingClientRect().width;
+      splitDrag = { kind: "pane", pointerId: ev.pointerId, startX: ev.clientX, i: paneIndex, a, b, el };
+      const now = performance.now();
+      if (el._lastTap && now - el._lastTap < 350) { equalizePanes(); endSplitDrag(); return; }
+      el._lastTap = now;
+    }
+    function onSplitPointerMove(ev) {
+      if (!splitDrag || ev.pointerId !== splitDrag.pointerId) return;
+      ev.preventDefault();
+      const dx = ev.clientX - splitDrag.startX;
+      if (splitDrag.kind === "rail") {
+        const max = Math.min(RAIL_MAX, Math.max(RAIL_MIN + 40, $("workspace").clientWidth * 0.45));
+        state.rail = clamp(splitDrag.startRail + dx, RAIL_MIN, max);
+        applyRail();
+        return;
+      }
+      const sum = splitDrag.a + splitDrag.b;
+      const na = clamp(splitDrag.a + dx, PANE_MIN, sum - PANE_MIN);
+      const nb = sum - na;
+      const fracs = state.paneFracs.slice();
+      fracs[splitDrag.i] = na;
+      fracs[splitDrag.i + 1] = nb;
+      state.paneFracs = fracs;
+      applyPaneFracs();
+    }
+    function bindSplits() {
+      $("splitRail").addEventListener("pointerdown", (ev) => onSplitPointerDown("rail", ev));
+      $("split0").addEventListener("pointerdown", (ev) => onSplitPointerDown("pane", ev, 0));
+      $("split1").addEventListener("pointerdown", (ev) => onSplitPointerDown("pane", ev, 1));
+      window.addEventListener("pointermove", onSplitPointerMove);
+      window.addEventListener("pointerup", (ev) => { if (splitDrag && ev.pointerId === splitDrag.pointerId) endSplitDrag(); });
+      window.addEventListener("pointercancel", (ev) => { if (splitDrag && ev.pointerId === splitDrag.pointerId) endSplitDrag(); });
+    }
+
     function bindUI() {
       $("appVersion").textContent = "版本 " + VERSION;
       $("appVersion").title = "版本 " + VERSION;
+      applyRail();
       $("btnOpenMany").addEventListener("click", () => $("fileMany").click());
       $("btnOpenFolder").addEventListener("click", () => $("fileFolder").click());
       $("btnOpenWhole").addEventListener("click", () => $("fileWhole").click());
@@ -1396,11 +1815,11 @@
         ev.target.value = "";
       });
       $("fileWhole").addEventListener("change", (ev) => {
-        if (ev.target.files && ev.target.files[0]) addFiles(ev.target.files, { assign: "whole" });
+        if (ev.target.files && ev.target.files.length) addFiles(ev.target.files, { assign: "whole" });
         ev.target.value = "";
       });
       $("fileCrown").addEventListener("change", (ev) => {
-        if (ev.target.files && ev.target.files[0]) addFiles(ev.target.files, { assign: "crown" });
+        if (ev.target.files && ev.target.files.length) addFiles(ev.target.files, { assign: "crown" });
         ev.target.value = "";
       });
       $("btnClearLib").addEventListener("click", clearLibrary);
@@ -1408,80 +1827,88 @@
       $("btnNext").addEventListener("click", () => stepGroup(1));
       $("btnSwap").addEventListener("click", swapSides);
       $("btnNear").addEventListener("click", () => {
-        const list = numberedGroups();
-        if (list.length < 2) { setStatus("需要至少兩個已識別編號，先可以同相近號碼對比。"); return; }
-        if (state.mode === "near") {
-          const g = currentGroup();
-          if (g) applyGroup(g, { keepMode: false });
+        const g = currentGroup() || numberedGroups()[0];
+        if (!g) { setStatus("請先載入有編號嘅相片。"); return; }
+        if (state.mode === "near") applyGroup(g);
+        else applyNearbyFrom(g);
+      });
+      $("btnToggleRail").addEventListener("click", () => openRail(!$("workspace").classList.contains("rail-open")));
+      $("btnCloseRail").addEventListener("click", () => openRail(false));
+      $("railBackdrop").addEventListener("click", () => openRail(false));
+      for (let i = 0; i < 3; i++) {
+        $("btnZoomIn" + i).addEventListener("click", () => zoomBy(slotList[i], 1.25));
+        $("btnZoomOut" + i).addEventListener("click", () => zoomBy(slotList[i], 1 / 1.25));
+        $("btnFit" + i).addEventListener("click", () => fitSlot(slotList[i]));
+        $("btn100" + i).addEventListener("click", () => zoom100(slotList[i]));
+        $("btnUnslot" + i).addEventListener("click", () => removeCompareAt(i));
+      }
+      $("btnAddArrow").addEventListener("click", () => {
+        if (!arrowHost() || !slotOfHost() || !slotOfHost().src) {
+          setStatus("請先喺對比之中選一張樹冠（Crown）相片，先至可以加箭咀。");
           return;
         }
-        applyNearbyFrom(currentGroup() || list[0]);
-      });
-      $("btnZoomInWhole").addEventListener("click", () => zoomBy(slots.whole, 1.25));
-      $("btnZoomOutWhole").addEventListener("click", () => zoomBy(slots.whole, 1 / 1.25));
-      $("btnFitWhole").addEventListener("click", () => fitSlot(slots.whole));
-      $("btn100Whole").addEventListener("click", () => zoom100(slots.whole));
-      $("btnZoomInCrown").addEventListener("click", () => zoomBy(slots.crown, 1.25));
-      $("btnZoomOutCrown").addEventListener("click", () => zoomBy(slots.crown, 1 / 1.25));
-      $("btnFitCrown").addEventListener("click", () => fitSlot(slots.crown));
-      $("btn100Crown").addEventListener("click", () => zoom100(slots.crown));
-      $("btnAddArrow").addEventListener("click", () => {
-        if (!slots.crown.src) { setStatus("請先載入或配對樹冠相片，先至可以加箭咀。"); return; }
         state.addMode = !state.addMode;
+        if (state.addMode) setStatus("加箭咀模式：喺樹冠相片拖曳畫出箭咀。");
         syncAnnUI();
-        setStatus(state.addMode ? "加箭咀模式：喺樹冠相片拖曳嚟畫箭咀（由尾到箭頭）。" : "已離開加箭咀模式。可以拖移相片，或拉已有箭咀。");
       });
       $("btnPlaceArrow").addEventListener("click", placeDefaultArrow);
       $("btnDelArrow").addEventListener("click", () => {
-        const sh = selectedArrow();
-        if (!sh) return;
+        const sel = selectedArrow();
+        const host = arrowHost();
+        if (!sel || !host) return;
         withUndo(() => {
-          const host = arrowHost();
-          host.arrows = host.arrows.filter((s) => s.id !== sh.id);
+          host.arrows = host.arrows.filter((s) => s.id !== sel.id);
           state.selectedId = null;
         });
-        statusReady();
-        renderLibraryUI();
+        setStatus("已刪除選取嘅箭咀。");
       });
       $("btnClearArrows").addEventListener("click", () => {
-        if (!currentArrows().length) return;
-        withUndo(() => { arrowHost().arrows = []; state.selectedId = null; });
-        setStatus("已清除呢張樹冠相嘅全部箭咀。");
-        renderLibraryUI();
-        statusReady();
+        const host = arrowHost();
+        if (!host || !host.arrows.length) return;
+        if (!window.confirm("清除呢張樹冠相片上全部箭咀？")) return;
+        withUndo(() => { host.arrows = []; state.selectedId = null; });
+        setStatus("已清除呢張相嘅箭咀。");
       });
       $("annSize").addEventListener("input", () => {
-        const v = clamp(Number($("annSize").value) || 16, 2, 80);
-        state.size = v;
-        const sel = selectedArrow();
-        if (sel) {
-          if (!sel._sizeUndo) { pushUndo(); sel._sizeUndo = true; }
-          sel.size = v;
-          drawPane(slots.crown);
-        }
+        const v = clamp(parseInt($("annSize").value, 10) || 16, 2, 80);
         $("annSizeLabel").textContent = String(v);
+        const sel = selectedArrow();
+        if (sel) { if (!splitDrag) { /* keep live */ } sel.size = v; drawAll(); }
+        else state.size = v;
       });
-      $("annSize").addEventListener("change", () => { const sel = selectedArrow(); if (sel) delete sel._sizeUndo; });
+      $("annSize").addEventListener("change", () => {
+        const v = clamp(parseInt($("annSize").value, 10) || 16, 2, 80);
+        const sel = selectedArrow();
+        if (sel) { pushUndo(); sel.size = v; syncAnnUI(); drawAll(); syncUndoUI(); }
+        else state.size = v;
+      });
       $("annLen").addEventListener("input", () => {
         const sel = selectedArrow();
         if (!sel) return;
-        if (!sel._lenUndo) { pushUndo(); sel._lenUndo = true; }
-        setArrowLen(sel, Number($("annLen").value));
-        drawPane(slots.crown);
+        const v = clamp(parseInt($("annLen").value, 10) || MIN_ARROW, MIN_ARROW, parseInt($("annLen").max, 10) || 800);
+        setArrowLen(sel, v);
         $("annLenLabel").textContent = Math.round(arrowLen(sel)) + " px";
+        drawAll();
       });
-      $("annLen").addEventListener("change", () => { const sel = selectedArrow(); if (sel) delete sel._lenUndo; });
+      $("annLen").addEventListener("change", () => {
+        const sel = selectedArrow();
+        if (!sel) return;
+        pushUndo();
+        const v = clamp(parseInt($("annLen").value, 10) || MIN_ARROW, MIN_ARROW, parseInt($("annLen").max, 10) || 800);
+        setArrowLen(sel, v);
+        syncAnnUI(); drawAll(); syncUndoUI();
+      });
       $("annColor").addEventListener("change", () => {
         const v = $("annColor").value;
-        state.color = v;
         const sel = selectedArrow();
-        if (sel && sel.color !== v) withUndo(() => { sel.color = v; });
+        if (sel) { pushUndo(); sel.color = v; syncAnnUI(); drawAll(); syncUndoUI(); }
+        else state.color = v;
       });
       $("btnUndo").addEventListener("click", undo);
       $("btnRedo").addEventListener("click", redo);
-      $("btnPickOut").addEventListener("click", () => pickOutputDir());
-      $("btnExport").addEventListener("click", () => exportEdited());
-      window.addEventListener("keydown", (ev) => {
+      $("btnExport").addEventListener("click", () => { exportEdited().catch((err) => { console.error(err); setStatus("匯出失敗，請再試。"); }); });
+      $("btnPickOut").addEventListener("click", () => { pickOutputDir().catch(() => {}); });
+      document.addEventListener("keydown", (ev) => {
         const tag = (ev.target && ev.target.tagName) || "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         const z = ev.key === "z" || ev.key === "Z";
@@ -1494,7 +1921,8 @@
         }
         if (ev.key === "Escape") {
           state.addMode = false; state.selectedId = null;
-          syncAnnUI(); drawPane(slots.crown);
+          if (railDrawerMode()) openRail(false);
+          syncAnnUI(); drawAll();
         }
         if (ev.key === "ArrowLeft") { ev.preventDefault(); stepGroup(-1); }
         if (ev.key === "ArrowRight") { ev.preventDefault(); stepGroup(1); }
@@ -1505,17 +1933,23 @@
         const files = ev.dataTransfer && ev.dataTransfer.files;
         if (files && files.length) addFiles(files, { assign: "auto" });
       });
-      const ro = new ResizeObserver(() => { onPaneResize(slots.whole); onPaneResize(slots.crown); });
-      ro.observe(slots.whole.stage);
-      ro.observe(slots.crown.stage);
+      const ro = new ResizeObserver(() => resizeVisible());
+      for (const s of slotList) ro.observe(s.stage);
+      railMq = window.matchMedia("(max-width: 800px) and (orientation: portrait)");
+      const onMq = () => updateRailToggle();
+      if (railMq.addEventListener) railMq.addEventListener("change", onMq);
+      else if (railMq.addListener) railMq.addListener(onMq);
       updateOutDirUI();
+      updateRailToggle();
     }
-    bindSlot(slots.whole);
-    bindSlot(slots.crown);
+    bindSplits();
+    for (const s of slotList) bindSlot(s);
     bindUI();
+    $("pane2").hidden = true;
+    $("split1").hidden = true;
     syncAnnUI();
     drawAll();
-    setStatus("相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號自動配對整棵樹同樹冠。");
+    setStatus("相片只留在此裝置，唔會上傳。可一次載入多張，按樹編號自動配對。左邊列表揀相，最多同時對比 3 張；可拖分隔線調欄寬。");
   })();
   </script>
 </body>

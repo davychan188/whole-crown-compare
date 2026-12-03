@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
+  <meta name="description" content="兩張相平排：左邊整棵樹 Whole view，右邊樹冠 Crown。可喺樹冠相片加可調箭咀，兩張相都可以放大移動。相片只留在此裝置。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
+  <title>整棵樹與樹冠</title>
+  <style>
+    :root {
+      --bg: #161719;
+      --panel: #222426;
+      --panel-2: #2b2e31;
+      --line: #3a3d41;
+      --text: #f2f2f0;
+      --muted: #9aa0a6;
+      --accent: #ff8c00;
+      --accent-dim: rgba(255, 140, 0, .18);
+      --ok: #3dba7a;
+      --danger: #e05757;
+      --shadow: 0 10px 28px rgba(0,0,0,.35);
+      --safe-l: max(12px, env(safe-area-inset-left));
+      --safe-r: max(12px, env(safe-area-inset-right));
+      --safe-t: max(8px, env(safe-area-inset-top));
+      --safe-b: max(6px, env(safe-area-inset-bottom));
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      user-select: none;
+      overflow: hidden;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    input, textarea, select { user-select: text; }
+    button {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-height: 44px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:hover { border-color: #666; background: #32363a; }
+    button.primary {
+      background: var(--accent);
+      border-color: #ff9f2b;
+      color: #1a1106;
+      font-weight: 700;
+    }
+    button.primary:hover { filter: brightness(1.06); }
+    button:disabled { opacity: .45; cursor: default; }
+    button.tool-on {
+      background: var(--accent);
+      border-color: #ff9f2b;
+      color: #1a1106;
+      font-weight: 700;
+    }
+    button.danger {
+      background: #4a2323;
+      border-color: #7a3a3a;
+      color: #ffd0d0;
+    }
+    button.danger:hover { background: #5a2a2a; }
+    button.icon {
+      min-width: 44px;
+      padding: 8px 10px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+    input[type="text"], input[type="number"], select {
+      background: #1a1c1e;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 6px 8px;
+      outline: none;
+      min-height: 40px;
+    }
+    input[type="text"]:focus, select:focus, input[type="range"]:focus { border-color: var(--accent); }
+    input[type="range"] {
+      accent-color: var(--accent);
+      height: 32px;
+      min-width: 80px;
+      flex: 1;
+    }
+    .app {
+      height: 100%;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      padding: var(--safe-t) var(--safe-r) 8px var(--safe-l);
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .logo {
+      font-weight: 800;
+      letter-spacing: .04em;
+      color: var(--accent);
+      margin-right: 2px;
+      font-size: 16px;
+    }
+    .ver {
+      color: var(--muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      margin-right: 6px;
+    }
+    .tagline {
+      color: var(--muted);
+      font-size: 12px;
+      flex: 1 1 160px;
+      min-width: 0;
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-left: auto;
+      align-items: center;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px var(--safe-r) 8px var(--safe-l);
+      background: #1b1d1f;
+      border-bottom: 1px solid var(--line);
+    }
+    .toolbar .group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+    .toolbar h3 {
+      margin: 0 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 650;
+      letter-spacing: .04em;
+      white-space: nowrap;
+    }
+    .ctrl {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 140px;
+      flex: 1 1 160px;
+    }
+    .ctrl label {
+      color: var(--muted);
+      font-size: 12px;
+      flex: none;
+      white-space: nowrap;
+    }
+    .ctrl .val {
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      min-width: 3.2em;
+    }
+    .panes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 0;
+      min-width: 0;
+    }
+    .pane {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-width: 0;
+      min-height: 0;
+      border-right: 1px solid var(--line);
+    }
+    .pane:last-child { border-right: 0; }
+    .pane-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      min-height: 52px;
+    }
+    .pane-title {
+      font-weight: 700;
+      font-size: 13px;
+      margin-right: 4px;
+    }
+    .pane-title small {
+      color: var(--muted);
+      font-weight: 600;
+      margin-left: 4px;
+    }
+    .fname {
+      color: var(--muted);
+      font-size: 12px;
+      min-width: 0;
+      flex: 1 1 80px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .zoom-tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+    }
+    .zoom-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      min-width: 3.6em;
+      text-align: right;
+    }
+    .pane-stage {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: radial-gradient(circle at top, #2a2c2e, #141516 55%);
+      overflow: hidden;
+      touch-action: none;
+    }
+    .pane-stage.dragover { outline: 2px solid var(--accent); outline-offset: -2px; background: #2a2418; }
+    .pane-stage canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    .pane-stage.add-mode canvas { cursor: crosshair; }
+    .pane-stage.panning canvas { cursor: grabbing; }
+    .hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--muted);
+      pointer-events: none;
+      padding: 24px;
+    }
+    .hint[hidden] { display: none !important; }
+    .hint strong { color: var(--text); display: block; font-size: 17px; margin-bottom: 8px; }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 6px var(--safe-r) var(--safe-b) var(--safe-l);
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    kbd {
+      background: #111;
+      border: 1px solid #444;
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 0 5px;
+      color: #ddd;
+      font-size: 11px;
+    }
+    .help-wide { display: inline; }
+    @media (max-width: 720px) {
+      .help-wide { display: none; }
+      .tagline { display: none; }
+    }
+    /* Prefer side-by-side; stack only when truly too narrow (phones, not iPad mini). */
+    @media (max-width: 560px) {
+      .panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .pane { border-right: 0; border-bottom: 1px solid var(--line); }
+      .pane:last-child { border-bottom: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div class="logo">整棵樹與樹冠</div>
+      <span class="ver" id="appVersion" title="版本 1.0.0">版本 1.0.0</span>
+      <div class="tagline">左邊整棵樹（Whole view），右邊樹冠（Crown）。可喺樹冠加箭咀，兩張相都可以放大。</div>
+      <div class="header-actions">
+        <button type="button" id="btnUndo" disabled title="Ctrl+Z">上一步</button>
+        <button type="button" id="btnRedo" disabled title="Ctrl+Y">重做</button>
+        <button type="button" id="btnExport" class="primary">匯出並排相片</button>
+      </div>
+    </header>
+    <div class="toolbar">
+      <div class="group">
+        <h3>載入相片</h3>
+        <button type="button" id="btnOpenWhole">開啟 Whole view</button>
+        <button type="button" id="btnOpenCrown">開啟 Crown</button>
+      </div>
+      <div class="group" style="flex:1">
+        <h3>樹冠箭咀</h3>
+        <button type="button" id="btnAddArrow">加箭咀</button>
+        <button type="button" id="btnPlaceArrow" disabled title="喺而家睇緊嘅位置放入一支水平箭咀，之後可以拉白點改方向同長度">放入一支</button>
+        <button type="button" id="btnDelArrow" class="danger" disabled>刪除選取</button>
+        <button type="button" id="btnClearArrows" class="danger" disabled>清除全部</button>
+        <div class="ctrl" style="max-width:240px">
+          <label for="annSize">大細</label>
+          <input type="range" id="annSize" min="2" max="80" value="16" />
+          <span class="val" id="annSizeLabel">16</span>
+        </div>
+        <div class="ctrl" style="max-width:260px">
+          <label for="annLen">長度</label>
+          <input type="range" id="annLen" min="20" max="800" value="200" disabled />
+          <span class="val" id="annLenLabel">—</span>
+        </div>
+        <div class="ctrl" style="flex:0 0 auto; min-width:0">
+          <label for="annColor">顏色</label>
+          <select id="annColor">
+            <option value="#e53935" selected>紅色</option>
+            <option value="#ffe600">黃色</option>
+            <option value="#ffffff">白色</option>
+            <option value="#00e5ff">青色</option>
+            <option value="#111111">黑色</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="panes">
+      <section class="pane" id="paneWhole">
+        <div class="pane-bar">
+          <div class="pane-title">整棵樹 <small>Whole view</small></div>
+          <div class="fname" id="nameWhole">尚未載入</div>
+          <div class="zoom-tools">
+            <span class="zoom-label" id="zoomWhole">—</span>
+            <button type="button" class="icon" id="btnZoomOutWhole" title="縮小" aria-label="縮小">−</button>
+            <button type="button" class="icon" id="btnZoomInWhole" title="放大" aria-label="放大">+</button>
+            <button type="button" id="btnFitWhole">適合</button>
+            <button type="button" id="btn100Whole" title="實際像素 100%">100%</button>
+          </div>
+        </div>
+        <div class="pane-stage" id="stageWhole">
+          <canvas id="viewWhole"></canvas>
+          <div class="hint" id="hintWhole">
+            <div>
+              <strong>載入整棵樹相片</strong>
+              撳「開啟 Whole view」，或把相片拖入呢度。<br />可用雙指開合、按鈕或滾輪放大，放大後可拖移。
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="pane" id="paneCrown">
+        <div class="pane-bar">
+          <div class="pane-title">樹冠 <small>Crown</small></div>
+          <div class="fname" id="nameCrown">尚未載入</div>
+          <div class="zoom-tools">
+            <span class="zoom-label" id="zoomCrown">—</span>
+            <button type="button" class="icon" id="btnZoomOutCrown" title="縮小" aria-label="縮小">−</button>
+            <button type="button" class="icon" id="btnZoomInCrown" title="放大" aria-label="放大">+</button>
+            <button type="button" id="btnFitCrown">適合</button>
+            <button type="button" id="btn100Crown" title="實際像素 100%">100%</button>
+          </div>
+        </div>
+        <div class="pane-stage" id="stageCrown">
+          <canvas id="viewCrown"></canvas>
+          <div class="hint" id="hintCrown">
+            <div>
+              <strong>載入樹冠相片</strong>
+              撳「開啟 Crown」，或把相片拖入呢度。<br />喺呢張相加箭咀：撳「加箭咀」後拖曳繪畫，拉白點可改方向、長度。
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <div id="status">相片只留在此裝置，唔會上傳。尚未載入相片。</div>
+      <div class="help-wide">
+        雙指開合放大 · 拖移相片 · 樹冠可加箭咀 · 拉白點改方向同長度
+        · <kbd>Delete</kbd> 刪除選取
+        · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步
+      </div>
+    </footer>
+  </div>
+  <input type="file" id="fileWhole" accept="image/*" hidden />
+  <input type="file" id="fileCrown" accept="image/*" hidden />
+
+  <script>
+  (function () {
+    const VERSION = "1.0.0";
+    const $ = (id) => document.getElementById(id);
+    const HANDLE_HIT = 22;
+    const MIN_ARROW = 16;
+    const MAX_UNDO = 60;
+
+    function makeSlot(id, viewId, stageId, nameId, zoomId) {
+      return {
+        id,
+        name: "",
+        src: null,
+        w: 0,
+        h: 0,
+        scale: 1,
+        panX: 0,
+        panY: 0,
+        fitScale: 1,
+        view: $(viewId),
+        stage: $(stageId),
+        nameEl: $(nameId),
+        zoomEl: $(zoomId),
+        pointers: new Map(),
+        pinch: null,
+        drag: null,
+        lastTap: null,
+      };
+    }
+
+    const slots = {
+      whole: makeSlot("whole", "viewWhole", "stageWhole", "nameWhole", "zoomWhole"),
+      crown: makeSlot("crown", "viewCrown", "stageCrown", "nameCrown", "zoomCrown"),
+    };
+
+    const state = {
+      arrows: [],
+      selectedId: null,
+      addMode: false,
+      size: 16,
+      color: "#e53935",
+      seq: 1,
+      undo: [],
+      redo: [],
+    };
+
+    function setStatus(msg) { $("status").textContent = msg; }
+
+    function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+    function hexToRgb(hex) {
+      const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+      if (!m) return [229, 57, 53];
+      const n = parseInt(m[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function selectedArrow() {
+      if (!state.selectedId) return null;
+      return state.arrows.find((s) => s.id === state.selectedId) || null;
+    }
+
+    function cloneArrows(list) {
+      return JSON.parse(JSON.stringify(list || state.arrows));
+    }
+
+    function snapshot() {
+      return JSON.stringify({ arrows: state.arrows, selectedId: state.selectedId, seq: state.seq });
+    }
+
+    function applySnapshot(raw) {
+      const s = JSON.parse(raw);
+      state.arrows = s.arrows || [];
+      state.selectedId = s.selectedId || null;
+      if (s.seq) state.seq = Math.max(state.seq, s.seq);
+    }
+
+    function pushUndo() {
+      const cur = snapshot();
+      if (state.undo.length && state.undo[state.undo.length - 1] === cur) return;
+      state.undo.push(cur);
+      if (state.undo.length > MAX_UNDO) state.undo.shift();
+      state.redo = [];
+      syncUndoUI();
+    }
+
+    function withUndo(fn) {
+      pushUndo();
+      fn();
+      syncAnnUI();
+      drawPane(slots.crown);
+      syncUndoUI();
+    }
+
+    function undo() {
+      if (!state.undo.length) return;
+      state.redo.push(snapshot());
+      applySnapshot(state.undo.pop());
+      syncAnnUI();
+      drawPane(slots.crown);
+      syncUndoUI();
+      setStatus("已還原上一步");
+    }
+
+    function redo() {
+      if (!state.redo.length) return;
+      state.undo.push(snapshot());
+      applySnapshot(state.redo.pop());
+      syncAnnUI();
+      drawPane(slots.crown);
+      syncUndoUI();
+      setStatus("已重做");
+    }
+
+    function syncUndoUI() {
+      $("btnUndo").disabled = !state.undo.length;
+      $("btnRedo").disabled = !state.redo.length;
+    }
+
+    function arrowLen(ar) {
+      return Math.hypot(ar.x2 - ar.x1, ar.y2 - ar.y1);
+    }
+
+    function setArrowLen(ar, len) {
+      const dx = ar.x2 - ar.x1, dy = ar.y2 - ar.y1;
+      const cur = Math.hypot(dx, dy) || 1;
+      const n = Math.max(MIN_ARROW, len);
+      ar.x2 = ar.x1 + (dx / cur) * n;
+      ar.y2 = ar.y1 + (dy / cur) * n;
+    }
+
+    function imgToView(slot, x, y) {
+      return [slot.panX + x * slot.scale, slot.panY + y * slot.scale];
+    }
+
+    function viewToImg(slot, x, y) {
+      return [(x - slot.panX) / slot.scale, (y - slot.panY) / slot.scale];
+    }
+
+    function xfOf(slot) {
+      return {
+        scale: slot.scale,
+        map(x, y) { return imgToView(slot, x, y); },
+      };
+    }
+
+    function zoomLimits(slot) {
+      const fit = slot.fitScale || 1;
+      return { min: fit * 0.4, max: Math.max(12, fit * 24) };
+    }
+
+    function zoomAt(slot, cx, cy, newScale) {
+      if (!slot.src) return;
+      const lim = zoomLimits(slot);
+      newScale = clamp(newScale, lim.min, lim.max);
+      const [ix, iy] = viewToImg(slot, cx, cy);
+      slot.scale = newScale;
+      slot.panX = cx - ix * slot.scale;
+      slot.panY = cy - iy * slot.scale;
+      drawPane(slot);
+    }
+
+    function zoomBy(slot, factor) {
+      const cx = slot.view.clientWidth / 2;
+      const cy = slot.view.clientHeight / 2;
+      zoomAt(slot, cx, cy, slot.scale * factor);
+    }
+
+    function computeFit(slot) {
+      const pad = 16;
+      const vw = Math.max(1, slot.view.clientWidth - pad * 2);
+      const vh = Math.max(1, slot.view.clientHeight - pad * 2);
+      if (!slot.w) return 1;
+      return Math.min(vw / slot.w, vh / slot.h);
+    }
+
+    function fitSlot(slot) {
+      if (!slot.src) return;
+      slot.fitScale = computeFit(slot);
+      slot.scale = slot.fitScale;
+      slot.panX = (slot.view.clientWidth - slot.w * slot.scale) / 2;
+      slot.panY = (slot.view.clientHeight - slot.h * slot.scale) / 2;
+      drawPane(slot);
+    }
+
+    function zoom100(slot) {
+      if (!slot.src) return;
+      const cx = slot.view.clientWidth / 2;
+      const cy = slot.view.clientHeight / 2;
+      zoomAt(slot, cx, cy, 1);
+    }
+
+    function zoomPercent(slot) {
+      if (!slot.src) return "—";
+      return Math.round(slot.scale * 100) + "%";
+    }
+
+    function updateZoomLabel(slot) {
+      slot.zoomEl.textContent = zoomPercent(slot);
+    }
+
+    function syncHint(slot) {
+      const hint = slot.id === "whole" ? $("hintWhole") : $("hintCrown");
+      hint.hidden = !!slot.src;
+    }
+
+    function drawArrow(ctx, sh, xf) {
+      const s = Math.max(1, sh.size * xf.scale);
+      const [x1, y1] = xf.map(sh.x1, sh.y1);
+      const [x2, y2] = xf.map(sh.x2, sh.y2);
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const headLen = Math.max(s * 3.2, 7);
+      const headWid = Math.max(s * 2.2, 5);
+      const bx = x2 - ux * headLen, by = y2 - uy * headLen;
+      ctx.save();
+      ctx.strokeStyle = sh.color;
+      ctx.fillStyle = sh.color;
+      ctx.lineWidth = s;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(bx - uy * headWid, by + ux * headWid);
+      ctx.lineTo(bx + uy * headWid, by - ux * headWid);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function arrowHandles(sh) {
+      return [
+        { name: "p1", x: sh.x1, y: sh.y1 },
+        { name: "p2", x: sh.x2, y: sh.y2 },
+      ];
+    }
+
+    function drawHandles(ctx, sh, xf) {
+      ctx.save();
+      for (const h of arrowHandles(sh)) {
+        const [x, y] = xf.map(h.x, h.y);
+        ctx.fillStyle = "#fff";
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(x - 6, y - 6, 12, 12);
+        ctx.strokeRect(x - 6, y - 6, 12, 12);
+      }
+      ctx.restore();
+    }
+
+    function sizeView(slot) {
+      const cv = slot.view;
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(cv.clientWidth * dpr));
+      const h = Math.max(1, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== w || cv.height !== h) {
+        cv.width = w;
+        cv.height = h;
+        return true;
+      }
+      return false;
+    }
+
+    function drawPane(slot) {
+      const cv = slot.view;
+      const ctx = cv.getContext("2d");
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      sizeView(slot);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cssW = cv.clientWidth;
+      const cssH = cv.clientHeight;
+      ctx.clearRect(0, 0, cssW, cssH);
+      if (!slot.src) {
+        updateZoomLabel(slot);
+        return;
+      }
+      ctx.imageSmoothingEnabled = slot.scale < 4;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(slot.src, slot.panX, slot.panY, slot.w * slot.scale, slot.h * slot.scale);
+      if (slot.id === "crown") {
+        const xf = xfOf(slot);
+        for (const ar of state.arrows) drawArrow(ctx, ar, xf);
+        const sel = selectedArrow();
+        if (sel) drawHandles(ctx, sel, xf);
+      }
+      updateZoomLabel(slot);
+    }
+
+    function drawAll() {
+      drawPane(slots.whole);
+      drawPane(slots.crown);
+    }
+
+    function onPaneResize(slot) {
+      if (!slot.src) { drawPane(slot); return; }
+      const wasFit = Math.abs(slot.scale - slot.fitScale) < 0.04 * (slot.fitScale || 1);
+      const cx = slot.view.clientWidth / 2;
+      const cy = slot.view.clientHeight / 2;
+      const [ix, iy] = viewToImg(slot, cx, cy);
+      slot.fitScale = computeFit(slot);
+      if (wasFit) {
+        fitSlot(slot);
+      } else {
+        slot.panX = cx - ix * slot.scale;
+        slot.panY = cy - iy * slot.scale;
+        drawPane(slot);
+      }
+    }
+
+    async function decodeImage(file) {
+      if (typeof createImageBitmap === "function") {
+        try {
+          return await createImageBitmap(file, { imageOrientation: "from-image" });
+        } catch (err1) {
+          try { return await createImageBitmap(file); } catch (err2) { /* fall through */ }
+        }
+      }
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("無法解碼相片"));
+          el.src = url;
+        });
+        return img;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function bakeSource(img) {
+      const w = img.width || img.naturalWidth;
+      const h = img.height || img.naturalHeight;
+      const off = document.createElement("canvas");
+      off.width = w;
+      off.height = h;
+      const ctx = off.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      if (img.close) try { img.close(); } catch (e) {}
+      return off;
+    }
+
+    async function loadInto(slot, file) {
+      if (!file) return;
+      setStatus("正在載入「" + (file.name || "相片") + "」…");
+      try {
+        const img = await decodeImage(file);
+        const src = bakeSource(img);
+        if (!src.width || !src.height) throw new Error("相片沒有有效尺寸");
+        slot.src = src;
+        slot.w = src.width;
+        slot.h = src.height;
+        slot.name = file.name || "相片";
+        slot.nameEl.textContent = slot.name + "  (" + slot.w + " × " + slot.h + ")";
+        slot.nameEl.title = slot.name;
+        if (slot.id === "crown") {
+          state.arrows = [];
+          state.selectedId = null;
+          state.undo = [];
+          state.redo = [];
+          syncUndoUI();
+        }
+        syncHint(slot);
+        fitSlot(slot);
+        syncAnnUI();
+        statusReady();
+      } catch (err) {
+        console.error(err);
+        setStatus("無法開啟「" + (file.name || "檔案") + "」。請改用 JPG 或 PNG 再試（部分瀏覽器不支援 HEIC）。");
+      }
+    }
+
+    function statusReady() {
+      const w = slots.whole.src ? "已載入整棵樹" : "未載入整棵樹";
+      const c = slots.crown.src ? "已載入樹冠" : "未載入樹冠";
+      const n = state.arrows.length;
+      const extra = slots.crown.src
+        ? (n ? "　樹冠已有 " + n + " 支箭咀。" : "　尚未加箭咀。")
+        : "";
+      setStatus("相片只留在此裝置，唔會上傳。" + w + "，" + c + "。" + extra);
+    }
+
+    function pointerPos(canvas, ev) {
+      const r = canvas.getBoundingClientRect();
+      return [ev.clientX - r.left, ev.clientY - r.top];
+    }
+
+    function distToSeg(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1e-8) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * dx + (py - y1) * dy) / l2;
+      t = clamp(t, 0, 1);
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function hitHandle(slot, px, py) {
+      const sh = selectedArrow();
+      if (!sh || slot.id !== "crown") return null;
+      for (const h of arrowHandles(sh)) {
+        const [x, y] = imgToView(slot, h.x, h.y);
+        if (Math.abs(px - x) <= HANDLE_HIT && Math.abs(py - y) <= HANDLE_HIT) {
+          return { shape: sh, handle: h.name };
+        }
+      }
+      return null;
+    }
+
+    function hitArrowAt(slot, px, py) {
+      if (slot.id !== "crown") return null;
+      const [ix, iy] = viewToImg(slot, px, py);
+      for (let i = state.arrows.length - 1; i >= 0; i--) {
+        const sh = state.arrows[i];
+        const tol = Math.max(sh.size * 1.6, 12 / slot.scale);
+        if (distToSeg(ix, iy, sh.x1, sh.y1, sh.x2, sh.y2) <= tol) return sh;
+      }
+      return null;
+    }
+
+    function applyHandle(sh, name, ix, iy) {
+      if (name === "p1") { sh.x1 = ix; sh.y1 = iy; }
+      if (name === "p2") { sh.x2 = ix; sh.y2 = iy; }
+      if (arrowLen(sh) < MIN_ARROW) {
+        if (name === "p1") setFromEnd(sh, "p1");
+        else setArrowLen(sh, MIN_ARROW);
+      }
+    }
+
+    function setFromEnd(sh, which) {
+      // Keep the other end fixed; enforce min length along current / last direction.
+      const dx = sh.x2 - sh.x1, dy = sh.y2 - sh.y1;
+      const cur = Math.hypot(dx, dy);
+      if (cur >= MIN_ARROW) return;
+      const ux = cur > 1e-6 ? dx / cur : 1;
+      const uy = cur > 1e-6 ? dy / cur : 0;
+      if (which === "p1") {
+        sh.x1 = sh.x2 - ux * MIN_ARROW;
+        sh.y1 = sh.y2 - uy * MIN_ARROW;
+      } else {
+        sh.x2 = sh.x1 + ux * MIN_ARROW;
+        sh.y2 = sh.y1 + uy * MIN_ARROW;
+      }
+    }
+
+    function newArrow(x1, y1, x2, y2) {
+      return {
+        id: "a" + (state.seq++),
+        x1, y1, x2, y2,
+        size: state.size,
+        color: state.color,
+      };
+    }
+
+    function placeDefaultArrow() {
+      const slot = slots.crown;
+      if (!slot.src) return;
+      const cx = slot.view.clientWidth / 2;
+      const cy = slot.view.clientHeight / 2;
+      const [ix, iy] = viewToImg(slot, cx, cy);
+      const len = Math.min(Math.max(slot.w, slot.h) * 0.18, 280);
+      withUndo(() => {
+        const ar = newArrow(ix - len / 2, iy, ix + len / 2, iy);
+        state.arrows.push(ar);
+        state.selectedId = ar.id;
+        state.addMode = false;
+      });
+      setStatus("已放入一支箭咀。拉兩端白點可改方向同長度，拖箭身可移動。");
+    }
+
+    function syncAnnUI() {
+      $("btnAddArrow").classList.toggle("tool-on", state.addMode);
+      slots.crown.stage.classList.toggle("add-mode", state.addMode);
+      const sel = selectedArrow();
+      $("btnDelArrow").disabled = !sel;
+      $("btnClearArrows").disabled = !state.arrows.length;
+      $("btnPlaceArrow").disabled = !slots.crown.src;
+      $("annSize").value = String(sel ? sel.size : state.size);
+      $("annSizeLabel").textContent = String(sel ? sel.size : state.size);
+      if (sel) {
+        const opt = [...$("annColor").options].some((o) => o.value === sel.color);
+        if (opt) $("annColor").value = sel.color;
+        const len = Math.round(arrowLen(sel));
+        const maxL = Math.max(800, Math.round(Math.hypot(slots.crown.w, slots.crown.h)));
+        $("annLen").disabled = false;
+        $("annLen").max = String(maxL);
+        $("annLen").value = String(clamp(len, MIN_ARROW, maxL));
+        $("annLenLabel").textContent = len + " px";
+      } else {
+        $("annColor").value = state.color;
+        $("annLen").disabled = true;
+        $("annLenLabel").textContent = "—";
+      }
+    }
+
+    function pinchDistance(a, b) {
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    }
+
+    function pinchMid(a, b) {
+      return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    }
+
+    function startPinch(slot) {
+      const pts = [...slot.pointers.values()];
+      if (pts.length < 2) return;
+      const a = pts[0], b = pts[1];
+      slot.pinch = {
+        dist: pinchDistance(a, b) || 1,
+        mid: pinchMid(a, b),
+        scale: slot.scale,
+        panX: slot.panX,
+        panY: slot.panY,
+      };
+      if (slot.drag && slot.drag.type === "draw" && slot.drag.created) {
+        // Second finger: cancel in-progress arrow
+        state.arrows = state.arrows.filter((s) => s.id !== slot.drag.shape.id);
+        if (state.selectedId === slot.drag.shape.id) state.selectedId = null;
+        if (slot.drag.didUndo) { state.undo.pop(); syncUndoUI(); }
+      }
+      slot.drag = { type: "pinch" };
+      slot.stage.classList.add("panning");
+    }
+
+    function maybeDoubleTap(slot, x, y, ev) {
+      if (ev.pointerType === "mouse" && ev.detail === 2) return true;
+      const now = performance.now();
+      const prev = slot.lastTap;
+      slot.lastTap = { t: now, x, y };
+      if (!prev) return false;
+      const dt = now - prev.t;
+      const dist = Math.hypot(x - prev.x, y - prev.y);
+      return dt < 320 && dist < 28;
+    }
+
+    function toggleZoomAt(slot, x, y) {
+      if (!slot.src) return;
+      const nearFit = slot.scale / slot.fitScale < 1.4;
+      if (nearFit) zoomAt(slot, x, y, slot.fitScale * 2.4);
+      else fitSlot(slot);
+    }
+
+    function onPointerDown(slot, ev) {
+      if (ev.button != null && ev.button !== 0) return;
+      ev.preventDefault();
+      const [x, y] = pointerPos(slot.view, ev);
+      slot.pointers.set(ev.pointerId, [x, y]);
+
+      if (slot.pointers.size >= 2) {
+        startPinch(slot);
+        drawPane(slot);
+        return;
+      }
+
+      if (!slot.src) return;
+
+      if (maybeDoubleTap(slot, x, y, ev) && !(state.addMode && slot.id === "crown")) {
+        toggleZoomAt(slot, x, y);
+        slot.drag = { type: "ignore" };
+        return;
+      }
+
+      if (slot.id === "crown") {
+        const h = hitHandle(slot, x, y);
+        if (h) {
+          pushUndo();
+          slot.drag = { type: "handle", shape: h.shape, handle: h.handle, didUndo: true };
+          state.selectedId = h.shape.id;
+          syncAnnUI();
+          drawPane(slot);
+          return;
+        }
+        if (state.addMode) {
+          const [ix, iy] = viewToImg(slot, x, y);
+          pushUndo();
+          const ar = newArrow(ix, iy, ix + 8, iy);
+          state.arrows.push(ar);
+          state.selectedId = ar.id;
+          slot.drag = { type: "draw", shape: ar, x0: ix, y0: iy, created: true, didUndo: true };
+          syncAnnUI();
+          drawPane(slot);
+          return;
+        }
+        const hit = hitArrowAt(slot, x, y);
+        if (hit) {
+          state.selectedId = hit.id;
+          pushUndo();
+          const [ix, iy] = viewToImg(slot, x, y);
+          slot.drag = { type: "move", shape: hit, lastX: ix, lastY: iy, didUndo: true, moved: false };
+          syncAnnUI();
+          drawPane(slot);
+          return;
+        }
+        if (state.selectedId) {
+          state.selectedId = null;
+          syncAnnUI();
+          drawPane(slot);
+        }
+      }
+
+      slot.drag = { type: "pan", lastX: x, lastY: y };
+      slot.stage.classList.add("panning");
+    }
+
+    function onPointerMove(slot, ev) {
+      if (!slot.pointers.has(ev.pointerId)) return;
+      ev.preventDefault();
+      const [x, y] = pointerPos(slot.view, ev);
+      slot.pointers.set(ev.pointerId, [x, y]);
+
+      if (slot.pinch && slot.pointers.size >= 2) {
+        const pts = [...slot.pointers.values()];
+        const a = pts[0], b = pts[1];
+        const dist = pinchDistance(a, b) || 1;
+        const [mx, my] = pinchMid(a, b);
+        const factor = dist / (slot.pinch.dist || 1);
+        const startMid = slot.pinch.startMid || slot.pinch.mid;
+        if (!slot.pinch.startMid) {
+          slot.pinch.startMid = slot.pinch.mid.slice();
+          slot.pinch.startPanX = slot.pinch.panX;
+          slot.pinch.startPanY = slot.pinch.panY;
+        }
+        if (!slot.src) return;
+        const lim = zoomLimits(slot);
+        const newScale = clamp(slot.pinch.scale * factor, lim.min, lim.max);
+        const [ix, iy] = [
+          (slot.pinch.startMid[0] - slot.pinch.startPanX) / slot.pinch.scale,
+          (slot.pinch.startMid[1] - slot.pinch.startPanY) / slot.pinch.scale,
+        ];
+        slot.scale = newScale;
+        slot.panX = mx - ix * newScale;
+        slot.panY = my - iy * newScale;
+        drawPane(slot);
+        return;
+      }
+
+      const drag = slot.drag;
+      if (!drag || !slot.src) return;
+
+      if (drag.type === "pan") {
+        slot.panX += x - drag.lastX;
+        slot.panY += y - drag.lastY;
+        drag.lastX = x;
+        drag.lastY = y;
+        drawPane(slot);
+        return;
+      }
+      if (drag.type === "draw") {
+        const [ix, iy] = viewToImg(slot, x, y);
+        drag.shape.x1 = drag.x0;
+        drag.shape.y1 = drag.y0;
+        drag.shape.x2 = ix;
+        drag.shape.y2 = iy;
+        drawPane(slot);
+        syncAnnUI();
+        return;
+      }
+      if (drag.type === "handle") {
+        const [ix, iy] = viewToImg(slot, x, y);
+        applyHandle(drag.shape, drag.handle, ix, iy);
+        drawPane(slot);
+        syncAnnUI();
+        return;
+      }
+      if (drag.type === "move") {
+        const [ix, iy] = viewToImg(slot, x, y);
+        const dx = ix - drag.lastX, dy = iy - drag.lastY;
+        drag.shape.x1 += dx;
+        drag.shape.y1 += dy;
+        drag.shape.x2 += dx;
+        drag.shape.y2 += dy;
+        drag.lastX = ix;
+        drag.lastY = iy;
+        drag.moved = true;
+        drawPane(slot);
+        return;
+      }
+    }
+
+    function onPointerUp(slot, ev) {
+      if (!slot.pointers.has(ev.pointerId) && !slot.drag && !slot.pinch) return;
+      slot.pointers.delete(ev.pointerId);
+      ev.preventDefault();
+
+      if (slot.pinch) {
+        if (slot.pointers.size < 2) {
+          slot.pinch = null;
+          slot.drag = null;
+          slot.stage.classList.remove("panning");
+        }
+        return;
+      }
+
+      const drag = slot.drag;
+      if (drag && drag.type === "draw") {
+        if (arrowLen(drag.shape) < MIN_ARROW) {
+          setArrowLen(drag.shape, Math.max(80, Math.min(slots.crown.w, slots.crown.h) * 0.12));
+        }
+        state.addMode = false;
+        syncAnnUI();
+        drawPane(slot);
+        setStatus("已加箭咀。拉兩端白點改方向同長度，用「大細／長度」滑桿亦可調，拖箭身可移動。");
+      }
+      if (drag && (drag.type === "handle" || drag.type === "move" || drag.type === "draw")) {
+        // If nothing really changed, drop the empty undo snapshot? Keep it simple.
+        statusReady();
+      }
+      slot.drag = null;
+      slot.stage.classList.remove("panning");
+    }
+
+    function bindSlot(slot) {
+      const cv = slot.view;
+      cv.addEventListener("pointerdown", (ev) => onPointerDown(slot, ev));
+      window.addEventListener("pointermove", (ev) => {
+        if (slot.pointers.has(ev.pointerId) || (slot.drag && slot.pointers.size)) onPointerMove(slot, ev);
+      });
+      window.addEventListener("pointerup", (ev) => onPointerUp(slot, ev));
+      window.addEventListener("pointercancel", (ev) => onPointerUp(slot, ev));
+      cv.addEventListener("wheel", (ev) => {
+        if (!slot.src) return;
+        ev.preventDefault();
+        const [x, y] = pointerPos(cv, ev);
+        const factor = Math.exp(-ev.deltaY * 0.0018);
+        zoomAt(slot, x, y, slot.scale * factor);
+      }, { passive: false });
+      cv.addEventListener("contextmenu", (ev) => ev.preventDefault());
+
+      const stage = slot.stage;
+      ["dragenter", "dragover"].forEach((type) => {
+        stage.addEventListener(type, (ev) => {
+          ev.preventDefault();
+          ev.dataTransfer.dropEffect = "copy";
+          stage.classList.add("dragover");
+        });
+      });
+      stage.addEventListener("dragleave", () => stage.classList.remove("dragover"));
+      stage.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        stage.classList.remove("dragover");
+        const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (f) loadInto(slot, f);
+      });
+    }
+
+    function exportComposite() {
+      const whole = slots.whole;
+      const crown = slots.crown;
+      if (!whole.src && !crown.src) {
+        setStatus("請先載入至少一張相片，再匯出。");
+        return;
+      }
+      const maxH = 3600;
+      const srcH = Math.max(whole.src ? whole.h : 0, crown.src ? crown.h : 0, 1);
+      const commonH = Math.min(srcH, maxH);
+      const ui = Math.max(1, commonH / 1400);
+      const labelH = Math.round(96 * ui);
+      const pad = Math.round(44 * ui);
+      const gap = Math.round(36 * ui);
+      const titleSize = Math.round(34 * ui);
+      const subSize = Math.round(22 * ui);
+      const fontStack = '"Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif';
+      function dims(slot) {
+        if (!slot.src) return { w: Math.round(commonH * 0.75), h: commonH, scale: 1, empty: true };
+        const scale = commonH / slot.h;
+        return { w: Math.max(1, Math.round(slot.w * scale)), h: commonH, scale, empty: false };
+      }
+      const dW = dims(whole);
+      const dC = dims(crown);
+      const width = pad * 2 + dW.w + (whole.src || crown.src ? gap : 0) + dC.w;
+      const height = pad + labelH + commonH + pad;
+      const out = document.createElement("canvas");
+      out.width = width;
+      out.height = height;
+      const ctx = out.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.textBaseline = "middle";
+      const y0 = pad + labelH;
+      function panel(slot, d, x, title, sub) {
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#222426";
+        ctx.font = "700 " + titleSize + "px " + fontStack;
+        ctx.fillText(title, x, pad + Math.round(labelH * 0.32));
+        ctx.font = "400 " + subSize + "px " + fontStack;
+        ctx.fillStyle = "#666666";
+        ctx.fillText(sub || "", x, pad + Math.round(labelH * 0.68));
+        const border = Math.max(2, Math.round(2 * ui));
+        ctx.fillStyle = "#111111";
+        ctx.fillRect(x - border, y0 - border, d.w + border * 2, d.h + border * 2);
+        if (d.empty || !slot.src) {
+          ctx.fillStyle = "#f0f0ee";
+          ctx.fillRect(x, y0, d.w, d.h);
+          ctx.fillStyle = "#888888";
+          ctx.font = "400 " + titleSize + "px " + fontStack;
+          ctx.textAlign = "center";
+          ctx.fillText("未載入相片", x + d.w / 2, y0 + d.h / 2);
+          ctx.textAlign = "left";
+          return;
+        }
+        ctx.drawImage(slot.src, x, y0, d.w, d.h);
+        if (slot.id === "crown" && state.arrows.length) {
+          const xf = {
+            scale: d.scale,
+            map(px, py) { return [x + px * d.scale, y0 + py * d.scale]; },
+          };
+          for (const ar of state.arrows) drawArrow(ctx, ar, xf);
+        }
+      }
+      const wholeName = whole.name ? whole.name : "";
+      const crownName = crown.name ? crown.name : "";
+      panel(whole, dW, pad, "整棵樹  Whole view", wholeName);
+      panel(crown, dC, pad + dW.w + gap, "樹冠  Crown", crownName);
+
+      const stamp = new Date();
+      const pad2 = (n) => String(n).padStart(2, "0");
+      const fname = "whole-crown-" +
+        stamp.getFullYear() + pad2(stamp.getMonth() + 1) + pad2(stamp.getDate()) + "-" +
+        pad2(stamp.getHours()) + pad2(stamp.getMinutes()) + ".jpg";
+      out.toBlob((blob) => {
+        if (!blob) { setStatus("匯出失敗，請再試一次。"); return; }
+        const a = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        setStatus("已匯出「" + fname + "」（並排相片，樹冠箭咀已畫上）。");
+      }, "image/jpeg", 0.92);
+    }
+
+    function bindUI() {
+      $("appVersion").textContent = "版本 " + VERSION;
+      $("appVersion").title = "版本 " + VERSION;
+
+      $("btnOpenWhole").addEventListener("click", () => $("fileWhole").click());
+      $("btnOpenCrown").addEventListener("click", () => $("fileCrown").click());
+      $("fileWhole").addEventListener("change", (ev) => {
+        const f = ev.target.files && ev.target.files[0];
+        if (f) loadInto(slots.whole, f);
+        ev.target.value = "";
+      });
+      $("fileCrown").addEventListener("change", (ev) => {
+        const f = ev.target.files && ev.target.files[0];
+        if (f) loadInto(slots.crown, f);
+        ev.target.value = "";
+      });
+
+      $("btnZoomInWhole").addEventListener("click", () => zoomBy(slots.whole, 1.25));
+      $("btnZoomOutWhole").addEventListener("click", () => zoomBy(slots.whole, 1 / 1.25));
+      $("btnFitWhole").addEventListener("click", () => fitSlot(slots.whole));
+      $("btn100Whole").addEventListener("click", () => zoom100(slots.whole));
+      $("btnZoomInCrown").addEventListener("click", () => zoomBy(slots.crown, 1.25));
+      $("btnZoomOutCrown").addEventListener("click", () => zoomBy(slots.crown, 1 / 1.25));
+      $("btnFitCrown").addEventListener("click", () => fitSlot(slots.crown));
+      $("btn100Crown").addEventListener("click", () => zoom100(slots.crown));
+
+      $("btnAddArrow").addEventListener("click", () => {
+        if (!slots.crown.src) { setStatus("請先載入樹冠相片，先至可以加箭咀。"); return; }
+        state.addMode = !state.addMode;
+        syncAnnUI();
+        setStatus(state.addMode
+          ? "加箭咀模式：喺樹冠相片拖曳嚟畫箭咀（由尾到箭頭）。"
+          : "已離開加箭咀模式。可以拖移相片，或拉已有箭咀。");
+      });
+      $("btnPlaceArrow").addEventListener("click", placeDefaultArrow);
+      $("btnDelArrow").addEventListener("click", () => {
+        const sh = selectedArrow();
+        if (!sh) return;
+        withUndo(() => {
+          state.arrows = state.arrows.filter((s) => s.id !== sh.id);
+          state.selectedId = null;
+        });
+        statusReady();
+      });
+      $("btnClearArrows").addEventListener("click", () => {
+        if (!state.arrows.length) return;
+        withUndo(() => {
+          state.arrows = [];
+          state.selectedId = null;
+        });
+        setStatus("已清除全部箭咀。");
+      });
+      $("annSize").addEventListener("input", () => {
+        const v = clamp(Number($("annSize").value) || 16, 2, 80);
+        state.size = v;
+        const sel = selectedArrow();
+        if (sel) {
+          if (!sel._sizeUndo) { pushUndo(); sel._sizeUndo = true; }
+          sel.size = v;
+          drawPane(slots.crown);
+        }
+        $("annSizeLabel").textContent = String(v);
+      });
+      $("annSize").addEventListener("change", () => {
+        const sel = selectedArrow();
+        if (sel) delete sel._sizeUndo;
+      });
+      $("annLen").addEventListener("input", () => {
+        const sel = selectedArrow();
+        if (!sel) return;
+        if (!sel._lenUndo) { pushUndo(); sel._lenUndo = true; }
+        setArrowLen(sel, Number($("annLen").value));
+        drawPane(slots.crown);
+        $("annLenLabel").textContent = Math.round(arrowLen(sel)) + " px";
+      });
+      $("annLen").addEventListener("change", () => {
+        const sel = selectedArrow();
+        if (sel) delete sel._lenUndo;
+      });
+      $("annColor").addEventListener("change", () => {
+        const v = $("annColor").value;
+        state.color = v;
+        const sel = selectedArrow();
+        if (sel && sel.color !== v) {
+          withUndo(() => { sel.color = v; });
+        }
+      });
+      $("btnUndo").addEventListener("click", undo);
+      $("btnRedo").addEventListener("click", redo);
+      $("btnExport").addEventListener("click", exportComposite);
+
+      window.addEventListener("keydown", (ev) => {
+        const tag = (ev.target && ev.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        const z = ev.key === "z" || ev.key === "Z";
+        const y = ev.key === "y" || ev.key === "Y";
+        if ((ev.ctrlKey || ev.metaKey) && z && ev.shiftKey) { ev.preventDefault(); redo(); return; }
+        if ((ev.ctrlKey || ev.metaKey) && z) { ev.preventDefault(); undo(); return; }
+        if ((ev.ctrlKey || ev.metaKey) && y) { ev.preventDefault(); redo(); return; }
+        if (ev.key === "Delete" || ev.key === "Backspace") {
+          if (selectedArrow()) {
+            ev.preventDefault();
+            $("btnDelArrow").click();
+          }
+        }
+        if (ev.key === "Escape") {
+          if (state.addMode) { state.addMode = false; }
+          state.selectedId = null;
+          syncAnnUI();
+          drawPane(slots.crown);
+        }
+      });
+
+      window.addEventListener("dragover", (ev) => ev.preventDefault());
+      window.addEventListener("drop", (ev) => ev.preventDefault());
+
+      const ro = new ResizeObserver(() => {
+        onPaneResize(slots.whole);
+        onPaneResize(slots.crown);
+      });
+      ro.observe(slots.whole.stage);
+      ro.observe(slots.crown.stage);
+    }
+
+    bindSlot(slots.whole);
+    bindSlot(slots.crown);
+    bindUI();
+    syncAnnUI();
+    drawAll();
+    setStatus("相片只留在此裝置，唔會上傳。請載入左邊整棵樹同右邊樹冠相片。");
+  })();
+  </script>
+</body>
+</html>

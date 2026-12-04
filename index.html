@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
-  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。左邊列表選中只係預覽，要撳加入先放入對比。一次載入只抽出 Whole view 同 Crown；可完成呢組並匯出已改樹冠。" />
+  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。左邊列表選中只係預覽，要撳加入先放入對比。匯出已改相片可揀資料夾直接存入。一次載入只抽出 Whole view 同 Crown；可完成呢組並匯出已改樹冠。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
   <title>整棵樹與樹冠</title>
   <style>
@@ -68,8 +68,13 @@
     .logo { font-weight: 800; letter-spacing: .03em; color: var(--accent); font-size: 13px; flex: none; white-space: nowrap; }
     .ver { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; margin-right: 2px; }
     .topbar-grow { flex: 1 1 8px; min-width: 4px; }
-    .out-dir { color: var(--muted); font-size: 11px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .out-dir.set { color: var(--ok); }
+    .out-dir {
+      color: var(--muted); font-size: 11px; max-width: 140px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      flex: none; line-height: 1.2;
+    }
+    .out-dir.set { color: var(--ok); font-weight: 700; }
+    .out-dir[hidden] { display: none !important; }
     .ctrl { display: flex; align-items: center; gap: 4px; min-width: 90px; flex: 0 1 120px; }
     .ctrl label { color: var(--muted); font-size: 11px; flex: none; white-space: nowrap; }
     .ctrl .val { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 2.6em; }
@@ -310,6 +315,7 @@
     @media (max-width: 720px) {
       .logo, .ver { display: none; }
       .pane-title small { display: none; }
+      .out-dir { display: none; }
     }
     /* Portrait / narrow: list becomes a drawer so photos stay large */
     @media (max-width: 800px) and (orientation: portrait) {
@@ -334,14 +340,16 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.5.0">版本 1.5.0</span>
+      <span class="ver" id="appVersion" title="版本 1.6.0">版本 1.6.0</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
       <button type="button" id="btnUnfinish" hidden>取消完成</button>
       <button type="button" id="btnAddArrow">加箭咀</button>
       <span class="topbar-grow"></span>
-      <button type="button" id="btnExport" class="primary" title="匯出已改相片">匯出</button>
+      <div class="out-dir" id="outDirLabel" hidden></div>
+      <button type="button" id="btnPickOut" hidden title="揀一個資料夾，匯出已改相片會直接存入">揀輸出資料夾</button>
+      <button type="button" id="btnExport" class="primary" title="匯出已改相片（可揀資料夾直接存入）">匯出</button>
       <div class="more" id="moreWrap">
         <button type="button" id="btnMore" aria-expanded="false" aria-haspopup="true">更多</button>
         <div class="more-menu" id="moreMenu" hidden>
@@ -352,8 +360,6 @@
             <button type="button" id="btnClearLib" class="danger" disabled>清除全部相片</button>
           </div>
           <div class="row">
-            <div class="out-dir" id="outDirLabel">尚未揀輸出資料夾</div>
-            <button type="button" id="btnPickOut" hidden>揀輸出資料夾</button>
             <button type="button" id="btnUndo" disabled title="Ctrl+Z">上一步</button>
             <button type="button" id="btnRedo" disabled title="Ctrl+Y">重做</button>
           </div>
@@ -386,7 +392,7 @@
               </select>
             </div>
           </div>
-          <div class="more-help">左邊列表選中只係預覽，要撳「加入這張」或「加入這對」先會放入對比。一次載入只抽 Whole view／Crown。兩張對比各佔一半畫面，相片會填滿欄位。拖分隔線可調欄寬。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
+          <div class="more-help">左邊列表選中只係預覽，要撳「加入這張」或「加入這對」先會放入對比。匯出或完成呢組時，支援嘅瀏覽器會先請你揀資料夾，再把已改相片直接存入。一次載入只抽 Whole view／Crown。兩張對比各佔一半畫面，相片會填滿欄位。拖分隔線可調欄寬。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
         </div>
       </div>
     </div>
@@ -523,7 +529,7 @@
   <input type="file" id="fileCrown" accept="image/*" hidden />
   <script>
   (function () {
-    const VERSION = "1.5.0";
+    const VERSION = "1.6.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -2119,39 +2125,77 @@
     function updateOutDirUI() {
       const btn = $("btnPickOut");
       const label = $("outDirLabel");
+      if (!btn || !label) return;
       if (!folderPickerSupported()) {
         btn.hidden = true;
+        label.hidden = true;
         label.classList.remove("set");
-        label.textContent = "此瀏覽器會下載已改相片（iPad／Safari 通常不能直接揀資料夾）";
+        label.textContent = "";
+        label.title = "";
+        $("btnExport").title = "匯出已改相片（此瀏覽器會下載；iPad／Safari 通常不能直接揀資料夾）";
         return;
       }
       btn.hidden = false;
       if (outputDir) {
+        label.hidden = false;
         label.classList.add("set");
         label.textContent = "輸出：" + (outputDir.name || "已選資料夾");
-        label.title = outputDir.name || "";
+        label.title = "已選輸出資料夾「" + (outputDir.name || "") + "」，匯出會直接存入";
         btn.textContent = "更改資料夾";
+        btn.title = "更改輸出資料夾（而家：「" + (outputDir.name || "") + "」）";
+        $("btnExport").title = "匯出已改相片，直接存入「" + (outputDir.name || "已選資料夾") + "」";
       } else {
+        label.hidden = true;
         label.classList.remove("set");
-        label.textContent = "尚未揀輸出資料夾";
+        label.textContent = "";
         label.title = "";
         btn.textContent = "揀輸出資料夾";
+        btn.title = "揀一個資料夾，匯出已改相片會直接存入";
+        $("btnExport").title = "匯出已改相片（會先請你揀資料夾，再直接存入）";
       }
     }
-    async function pickOutputDir() {
-      if (!folderPickerSupported()) {
-        setStatus("呢個瀏覽器唔支援直接揀資料夾。匯出時會下載已改相片。建議電腦用 Chrome 或 Edge。");
+    async function ensureOutputDirAccess(dir) {
+      if (!dir) return null;
+      try {
+        if (typeof dir.queryPermission === "function") {
+          const opts = { mode: "readwrite" };
+          let st = await dir.queryPermission(opts);
+          if (st === "granted") return dir;
+          if (typeof dir.requestPermission === "function") {
+            st = await dir.requestPermission(opts);
+            if (st === "granted") return dir;
+          }
+          return null;
+        }
+      } catch (err) {
+        console.error(err);
         return null;
       }
+      return dir;
+    }
+    async function pickOutputDir(opts) {
+      const fromExport = !!(opts && opts.fromExport);
+      if (!folderPickerSupported()) {
+        if (!fromExport) setStatus("呢個瀏覽器唔支援直接揀資料夾。匯出時會下載已改相片。建議電腦用 Chrome 或 Edge。");
+        return { dir: null, cancelled: false, unsupported: true };
+      }
       try {
-        outputDir = await window.showDirectoryPicker({ mode: "readwrite", id: "whole-crown-output" });
+        const dir = await window.showDirectoryPicker({ mode: "readwrite", id: "whole-crown-output" });
+        outputDir = dir;
         updateOutDirUI();
-        setStatus("已選輸出資料夾「" + outputDir.name + "」。匯出已改相片會直接存入呢個資料夾。");
-        return outputDir;
+        if (!fromExport) setStatus("已選輸出資料夾「" + outputDir.name + "」。之後匯出已改相片會直接存入呢個資料夾。");
+        return { dir: outputDir, cancelled: false };
       } catch (err) {
-        if (err && err.name === "AbortError") return outputDir;
+        if (err && err.name === "AbortError") {
+          if (outputDir) {
+            if (!fromExport) setStatus("未有更改資料夾，仍然用「" + outputDir.name + "」。");
+            return { dir: outputDir, cancelled: true };
+          }
+          if (!fromExport) setStatus("未有揀資料夾。匯出時可以再揀，或者改為下載。");
+          return { dir: null, cancelled: true };
+        }
         setStatus("未能揀資料夾" + (err && err.message ? "（" + err.message + "）" : "") + "。匯出時會改為下載。");
-        return outputDir;
+        return { dir: outputDir, cancelled: false, error: true };
       }
     }
     async function writeToDir(dir, blob, name) {
@@ -2256,9 +2300,19 @@
         if (!(opts && opts.fromComplete)) setStatus("尚未喺樹冠相片加箭咀，沒有已改相片可匯出。");
         return { ok: false, empty: true };
       }
-      if (folderPickerSupported() && !outputDir) {
-        try { await pickOutputDir(); } catch (err) {
-          if (err && err.name !== "AbortError") console.error(err);
+      let pickCancelled = false;
+      if (folderPickerSupported()) {
+        if (outputDir) {
+          const okDir = await ensureOutputDirAccess(outputDir);
+          if (!okDir) {
+            outputDir = null;
+            updateOutDirUI();
+            const picked = await pickOutputDir({ fromExport: true });
+            pickCancelled = !!(picked && picked.cancelled && !picked.dir);
+          }
+        } else {
+          const picked = await pickOutputDir({ fromExport: true });
+          pickCancelled = !!(picked && picked.cancelled && !picked.dir);
         }
       }
       const used = new Set();
@@ -2269,15 +2323,22 @@
         items.push({ photo: p, blob, name: exportNameFor(p, used) });
       }
       const markSaved = () => { for (const it of items) it.photo.exportedRev = arrowRev(it.photo); };
+      const downloadHint = () => {
+        if (pickCancelled) return "未揀資料夾，所以改為下載。如要直接存入資料夾，可再撳「揀輸出資料夾」，或下次匯出時再揀。";
+        if (folderPickerSupported()) return "未能寫入資料夾，所以改為下載。可再撳「揀輸出資料夾」後匯出。";
+        return "此瀏覽器／iPad Safari 通常不能直接揀資料夾，所以改為下載。";
+      };
       if (outputDir) {
         const ok = [];
         try {
+          const okDir = await ensureOutputDirAccess(outputDir);
+          if (!okDir) throw new Error("沒有資料夾寫入權限");
           for (const it of items) {
             await writeToDir(outputDir, it.blob, it.name);
             ok.push(it.name);
           }
           markSaved();
-          setStatus("已把 " + ok.length + " 張已改相片存入「" + outputDir.name + "」：" + ok.join("、") + "。原檔不會被改動。");
+          setStatus("已把 " + ok.length + " 張已改相片直接存入「" + outputDir.name + "」：" + ok.join("、") + "。原檔不會被改動。");
           return { ok: true, names: ok, via: "dir" };
         } catch (err) {
           if (err && err.name === "AbortError") return { ok: false, aborted: true };
@@ -2287,10 +2348,7 @@
       if (items.length === 1) {
         downloadBlob(items[0].blob, items[0].name);
         markSaved();
-        const hint = folderPickerSupported()
-          ? "如要直接存入資料夾，請先撳「揀輸出資料夾」。"
-          : "此瀏覽器／iPad Safari 通常不能直接揀資料夾，所以改為下載。";
-        setStatus("已下載已改相片「" + items[0].name + "」（原圖解像度，箭咀已畫上）。" + hint);
+        setStatus("已下載已改相片「" + items[0].name + "」（原圖解像度，箭咀已畫上）。" + downloadHint());
         return { ok: true, names: [items[0].name], via: "download" };
       }
       const entries = [];
@@ -2299,10 +2357,7 @@
       }
       downloadBlob(buildZip(entries), "edited-photos.zip");
       markSaved();
-      const hint = folderPickerSupported()
-        ? "如要直接存入資料夾，請先撳「揀輸出資料夾」。"
-        : "此瀏覽器／iPad Safari 通常不能直接揀資料夾，所以改為下載 ZIP。";
-      setStatus("已下載 " + items.length + " 張已改相片（ZIP）。" + hint);
+      setStatus("已下載 " + items.length + " 張已改相片（ZIP）。" + downloadHint().replace("改為下載。", "改為下載 ZIP。"));
       return { ok: true, names: items.map((it) => it.name), via: "zip" };
     }
     function clearLibrary() {

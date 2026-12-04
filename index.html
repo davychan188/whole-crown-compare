@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
-  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。左邊列表選中只係預覽，要撳加入先放入對比。匯出已改相片可揀資料夾直接存入。一次載入只抽出 Whole view 同 Crown；可完成呢組並匯出已改樹冠。" />
+  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。左邊列表選中只係預覽，要撳加入先放入對比。選取箭咀可直接調大細同長度。匯出已改相片可揀資料夾直接存入。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
   <title>整棵樹與樹冠</title>
   <style>
@@ -80,16 +80,28 @@
     .ctrl .val { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 2.6em; }
     .more { position: relative; flex: none; }
     .more-menu {
-      position: absolute; right: 0; top: calc(100% + 4px); z-index: 50;
-      width: min(340px, 92vw);
+      position: fixed; z-index: 80;
+      width: min(360px, calc(100vw - 16px));
+      max-height: min(80vh, calc(100dvh - 16px));
+      overflow: auto; -webkit-overflow-scrolling: touch;
       background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
       padding: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.5);
       display: flex; flex-direction: column; gap: 6px;
     }
     .more-menu[hidden] { display: none !important; }
     .more-menu .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .more-menu .row .ctrl { flex: 1 1 140px; min-width: 120px; }
     .more-help { color: var(--muted); font-size: 11px; line-height: 1.4; padding: 2px 2px 0; }
+    .arrow-bar {
+      position: absolute; left: 0; right: 0; top: 0; z-index: 12;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 3px 8px 10px;
+      background: linear-gradient(to bottom, rgba(16,17,18,.94) 0%, rgba(16,17,18,.78) 70%, rgba(16,17,18,0) 100%);
+      pointer-events: none;
+    }
+    .arrow-bar > * { pointer-events: auto; }
+    .arrow-bar[hidden] { display: none !important; }
+    .arrow-bar .lab { font-weight: 800; font-size: 11px; color: var(--accent); flex: none; }
+    .arrow-bar .ctrl { flex: 1 1 140px; min-width: 120px; max-width: 240px; }
 
     .workspace {
       position: relative;
@@ -340,7 +352,7 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.6.0">版本 1.6.0</span>
+      <span class="ver" id="appVersion" title="版本 1.6.1">版本 1.6.1</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
@@ -352,48 +364,6 @@
       <button type="button" id="btnExport" class="primary" title="匯出已改相片（可揀資料夾直接存入）">匯出</button>
       <div class="more" id="moreWrap">
         <button type="button" id="btnMore" aria-expanded="false" aria-haspopup="true">更多</button>
-        <div class="more-menu" id="moreMenu" hidden>
-          <div class="row">
-            <button type="button" id="btnOpenFolder">開啟資料夾</button>
-            <button type="button" id="btnOpenWhole">開啟 Whole view</button>
-            <button type="button" id="btnOpenCrown">開啟 Crown</button>
-            <button type="button" id="btnClearLib" class="danger" disabled>清除全部相片</button>
-          </div>
-          <div class="row">
-            <button type="button" id="btnUndo" disabled title="Ctrl+Z">上一步</button>
-            <button type="button" id="btnRedo" disabled title="Ctrl+Y">重做</button>
-          </div>
-          <div class="row">
-            <button type="button" id="btnPlaceArrow" disabled>放入一支</button>
-            <button type="button" id="btnDelArrow" class="danger" disabled>刪除選取</button>
-            <button type="button" id="btnClearArrows" class="danger" disabled>清除全部箭咀</button>
-          </div>
-          <div class="row">
-            <div class="ctrl">
-              <label for="annSize">大細</label>
-              <input type="range" id="annSize" min="2" max="80" value="16" />
-              <span class="val" id="annSizeLabel">16</span>
-            </div>
-            <div class="ctrl">
-              <label for="annLen">長度</label>
-              <input type="range" id="annLen" min="20" max="800" value="200" disabled />
-              <span class="val" id="annLenLabel">—</span>
-            </div>
-            <div class="ctrl" style="flex:0 0 auto;min-width:auto">
-              <label for="annColor">顏色</label>
-              <select id="annColor">
-                <option value="#e53935" selected>紅色</option>
-                <option value="#fb8c00">橙色</option>
-                <option value="#fdd835">黃色</option>
-                <option value="#43a047">綠色</option>
-                <option value="#1e88e5">藍色</option>
-                <option value="#ffffff">白色</option>
-                <option value="#111111">黑色</option>
-              </select>
-            </div>
-          </div>
-          <div class="more-help">左邊列表選中只係預覽，要撳「加入這張」或「加入這對」先會放入對比。匯出或完成呢組時，支援嘅瀏覽器會先請你揀資料夾，再把已改相片直接存入。一次載入只抽 Whole view／Crown。兩張對比各佔一半畫面，相片會填滿欄位。拖分隔線可調欄寬。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
-        </div>
       </div>
     </div>
     <div class="workspace" id="workspace">
@@ -424,6 +394,32 @@
         <div class="split-rail" id="splitRail" title="拖移以調整列表闊度（雙擊重設）" role="separator" aria-orientation="vertical" aria-label="調整列表闊度"></div>
       </aside>
       <div class="main">
+        <div class="arrow-bar" id="arrowBar" hidden>
+          <span class="lab">箭咀</span>
+          <div class="ctrl">
+            <label for="annSize">大細</label>
+            <input type="range" id="annSize" min="2" max="80" value="16" />
+            <span class="val" id="annSizeLabel">16</span>
+          </div>
+          <div class="ctrl">
+            <label for="annLen">長度</label>
+            <input type="range" id="annLen" min="20" max="800" value="200" disabled />
+            <span class="val" id="annLenLabel">—</span>
+          </div>
+          <div class="ctrl" style="flex:0 0 auto;min-width:auto">
+            <label for="annColor">顏色</label>
+            <select id="annColor">
+              <option value="#e53935" selected>紅色</option>
+              <option value="#fb8c00">橙色</option>
+              <option value="#fdd835">黃色</option>
+              <option value="#43a047">綠色</option>
+              <option value="#1e88e5">藍色</option>
+              <option value="#ffffff">白色</option>
+              <option value="#111111">黑色</option>
+            </select>
+          </div>
+          <button type="button" id="btnDelArrowBar" class="danger small" disabled>刪除選取</button>
+        </div>
         <div class="panes" id="panes">
       <section class="pane" id="pane0">
         <div class="pane-bar">
@@ -527,9 +523,27 @@
   <input type="file" id="fileFolder" accept="image/*" webkitdirectory directory multiple hidden />
   <input type="file" id="fileWhole" accept="image/*" hidden />
   <input type="file" id="fileCrown" accept="image/*" hidden />
+  <div class="more-menu" id="moreMenu" hidden>
+      <div class="row">
+        <button type="button" id="btnOpenFolder">開啟資料夾</button>
+        <button type="button" id="btnOpenWhole">開啟 Whole view</button>
+        <button type="button" id="btnOpenCrown">開啟 Crown</button>
+        <button type="button" id="btnClearLib" class="danger" disabled>清除全部相片</button>
+      </div>
+      <div class="row">
+        <button type="button" id="btnUndo" disabled title="Ctrl+Z">上一步</button>
+        <button type="button" id="btnRedo" disabled title="Ctrl+Y">重做</button>
+      </div>
+      <div class="row">
+        <button type="button" id="btnPlaceArrow" disabled>放入一支</button>
+        <button type="button" id="btnDelArrow" class="danger" disabled>刪除選取</button>
+        <button type="button" id="btnClearArrows" class="danger" disabled>清除全部箭咀</button>
+      </div>
+      <div class="more-help">選取箭咀或撳「加箭咀」後，可在相片上方直接調大細、長度同顏色。左邊列表選中只係預覽，要撳「加入這張」或「加入這對」先會放入對比。匯出或完成呢組時，支援嘅瀏覽器會先請你揀資料夾，再把已改相片直接存入。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
+    </div>
   <script>
   (function () {
-    const VERSION = "1.6.0";
+    const VERSION = "1.6.1";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -2016,6 +2030,13 @@
         $("annLen").disabled = true;
         $("annLenLabel").textContent = "—";
       }
+      const bar = $("arrowBar");
+      if (bar) {
+        const previewOpen = !!(state.preview && state.preview.open);
+        bar.hidden = previewOpen || !(sel || state.addMode);
+      }
+      const delBar = $("btnDelArrowBar");
+      if (delBar) delBar.disabled = !sel;
     }
     function onPointerMove(slot, ev) {
       if (!slot.pointers.has(ev.pointerId)) return;
@@ -2482,19 +2503,55 @@
         if (ev.target.closest(".split-rail")) return;
         openRail(true);
       });
-      $("btnMore").addEventListener("click", (ev) => {
-        ev.stopPropagation();
+      function isMoreMenuOpen() { return $("moreMenu") && !$("moreMenu").hidden; }
+      function positionMoreMenu() {
+        const btn = $("btnMore");
         const menu = $("moreMenu");
-        const open = menu.hidden;
+        if (!btn || !menu || menu.hidden) return;
+        const r = btn.getBoundingClientRect();
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const pad = 8;
+        const mw = Math.min(360, Math.max(menu.offsetWidth || 0, Math.min(360, vw - pad * 2)));
+        menu.style.width = mw + "px";
+        let top = r.bottom + 4;
+        let left = r.right - mw;
+        if (left < pad) left = pad;
+        if (left + mw > vw - pad) left = Math.max(pad, vw - mw - pad);
+        const maxH = Math.max(120, vh - pad * 2);
+        menu.style.maxHeight = maxH + "px";
+        const mh = menu.offsetHeight || 200;
+        if (top + mh > vh - pad) {
+          const up = r.top - 4 - mh;
+          if (up >= pad) top = up;
+          else top = Math.max(pad, vh - Math.min(mh, maxH) - pad);
+        }
+        menu.style.top = Math.round(top) + "px";
+        menu.style.left = Math.round(left) + "px";
+        menu.style.right = "auto";
+      }
+      function setMoreOpen(open) {
+        const menu = $("moreMenu");
+        const btn = $("btnMore");
+        if (!menu || !btn) return;
         menu.hidden = !open;
-        $("btnMore").setAttribute("aria-expanded", open ? "true" : "false");
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+        btn.classList.toggle("tool-on", !!open);
+        if (open) {
+          positionMoreMenu();
+          requestAnimationFrame(positionMoreMenu);
+        }
+      }
+      $("btnMore").addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setMoreOpen($("moreMenu").hidden);
       });
-      document.addEventListener("click", (ev) => {
-        const wrap = $("moreWrap");
-        if (!wrap || wrap.contains(ev.target)) return;
-        $("moreMenu").hidden = true;
-        $("btnMore").setAttribute("aria-expanded", "false");
+      document.addEventListener("pointerdown", (ev) => {
+        if (!isMoreMenuOpen()) return;
+        if (ev.target.closest && ev.target.closest("#moreWrap, #moreMenu, #btnMore")) return;
+        setMoreOpen(false);
       });
+      window.addEventListener("resize", () => { if (isMoreMenuOpen()) positionMoreMenu(); });
       $("btnCloseRail").addEventListener("click", () => openRail(false));
       $("railBackdrop").addEventListener("click", () => openRail(false));
       for (let i = 0; i < 3; i++) {
@@ -2523,8 +2580,8 @@
         if (state.addMode) setStatus("加箭咀模式：喺樹冠相片拖曳畫出箭咀。");
         syncAnnUI();
       });
-      $("btnPlaceArrow").addEventListener("click", placeDefaultArrow);
-      $("btnDelArrow").addEventListener("click", () => {
+      $("btnPlaceArrow").addEventListener("click", () => { placeDefaultArrow(); setMoreOpen(false); });
+      function deleteSelectedArrow() {
         const sel = selectedArrow();
         const host = arrowHost();
         if (!sel || !host) return;
@@ -2533,7 +2590,9 @@
           state.selectedId = null;
         });
         setStatus("已刪除選取嘅箭咀。");
-      });
+      }
+      $("btnDelArrow").addEventListener("click", deleteSelectedArrow);
+      $("btnDelArrowBar").addEventListener("click", deleteSelectedArrow);
       $("btnClearArrows").addEventListener("click", () => {
         const host = arrowHost();
         if (!host || !host.arrows.length) return;
@@ -2592,6 +2651,7 @@
           if (selectedArrow()) { ev.preventDefault(); $("btnDelArrow").click(); }
         }
         if (ev.key === "Escape") {
+          if (isMoreMenuOpen()) { ev.preventDefault(); setMoreOpen(false); return; }
           if (state.preview.open) {
             ev.preventDefault();
             closePreview();

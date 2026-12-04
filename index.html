@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
-  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。一次載入只抽出 Whole view 同 Crown；可完成呢組並匯出已改樹冠。" />
+  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。左邊列表選中只係預覽，要撳加入先放入對比。一次載入只抽出 Whole view 同 Crown；可完成呢組並匯出已改樹冠。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
   <title>整棵樹與樹冠</title>
   <style>
@@ -212,7 +212,43 @@
       background: var(--accent); color: #1a1106; font-weight: 800; font-size: 12px;
       display: flex; align-items: center; justify-content: center;
     }
-    .main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; }
+    .tree-head.previewing { box-shadow: inset 3px 0 0 var(--accent); background: rgba(255, 200, 80, .10); }
+    .tree-photo.previewing {
+      background: rgba(255, 200, 80, .12);
+      border-left-color: #ffd080;
+    }
+    .preview-chip {
+      flex: none; font-size: 10px; font-weight: 800; color: #1a1106;
+      background: #ffd080; border-radius: 8px; padding: 1px 5px; white-space: nowrap;
+    }
+    .main { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; }
+    .preview {
+      position: absolute; inset: 0; z-index: 7;
+      display: flex; flex-direction: column;
+      background: #141516;
+      min-width: 0; min-height: 0;
+    }
+    .preview[hidden] { display: none !important; }
+    .preview-bar {
+      flex: none;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+      padding: 4px 6px;
+      background: #241c10;
+      border-bottom: 1px solid #7a5a20;
+    }
+    .preview-badge {
+      flex: none; font-size: 11px; font-weight: 800;
+      color: #1a1106; background: var(--accent);
+      border-radius: 10px; padding: 2px 8px;
+    }
+    .preview-title {
+      font-weight: 700; font-size: 12px;
+      min-width: 0; flex: 1 1 80px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .preview-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .preview-switch[hidden] { display: none !important; }
+    .preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; }
     .panes { flex: 1; display: flex; min-width: 0; min-height: 0; }
     .pane {
       position: relative;
@@ -298,7 +334,7 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.4.0">版本 1.4.0</span>
+      <span class="ver" id="appVersion" title="版本 1.5.0">版本 1.5.0</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
@@ -350,7 +386,7 @@
               </select>
             </div>
           </div>
-          <div class="more-help">一次載入只抽 Whole view／Crown。兩張對比各佔一半畫面，相片會填滿欄位。拖分隔線可調欄寬。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
+          <div class="more-help">左邊列表選中只係預覽，要撳「加入這張」或「加入這對」先會放入對比。一次載入只抽 Whole view／Crown。兩張對比各佔一半畫面，相片會填滿欄位。拖分隔線可調欄寬。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
         </div>
       </div>
     </div>
@@ -360,7 +396,7 @@
         <div class="sidebar-inner">
           <div class="rail-head">
             <div class="rail-title-row">
-              <div class="rail-title">樹編號 <small>最多 3 張對比</small></div>
+              <div class="rail-title">樹編號 <small>選中只係預覽，加入後先對比，最多 3 張</small></div>
               <button type="button" class="icon small btn-rail" id="btnCloseRail" title="收起列表" aria-label="收起列表">×</button>
             </div>
             <div class="rail-nav">
@@ -449,11 +485,33 @@
           <div class="hint" id="hint2">
             <div>
               <strong>加入第三張對比</strong>
-              喺左邊列表再揀一張相，最多同時對比 3 張。
+              喺左邊列表揀相預覽，再撳「加入這張」或「加入這對」。最多同時對比 3 張。
             </div>
           </div>
         </div>
       </section>
+        </div>
+        <div class="preview" id="preview" hidden>
+          <div class="preview-bar">
+            <span class="preview-badge">預覽</span>
+            <div class="preview-title" id="previewTitle">尚未選相</div>
+            <div class="preview-switch" id="previewSwitch" hidden></div>
+            <div class="zoom-tools">
+              <span class="zoom-label" id="zoomPreview">—</span>
+              <button type="button" class="icon" id="btnZoomOutPreview" title="縮小" aria-label="縮小">−</button>
+              <button type="button" class="icon" id="btnZoomInPreview" title="放大" aria-label="放大">+</button>
+              <button type="button" id="btnFitPreview">適合</button>
+              <button type="button" id="btn100Preview" title="實際像素 100%">100%</button>
+            </div>
+            <div class="preview-actions">
+              <button type="button" class="primary" id="btnAddThis" disabled>加入這張</button>
+              <button type="button" class="primary" id="btnAddPair" hidden>加入這對</button>
+              <button type="button" id="btnClosePreview">關閉預覽</button>
+            </div>
+          </div>
+          <div class="pane-stage" id="stagePreview">
+            <canvas id="viewPreview"></canvas>
+          </div>
         </div>
       </div>
     </div>
@@ -465,7 +523,7 @@
   <input type="file" id="fileCrown" accept="image/*" hidden />
   <script>
   (function () {
-    const VERSION = "1.4.0";
+    const VERSION = "1.5.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -489,6 +547,16 @@
       };
     }
     const slotList = [0, 1, 2].map(makeSlot);
+    const previewSlot = {
+      index: "preview", id: "preview", preview: true,
+      name: "", photoId: null, src: null, w: 0, h: 0,
+      scale: 1, panX: 0, panY: 0, fitScale: 1,
+      view: $("viewPreview"), stage: $("stagePreview"),
+      nameEl: $("previewTitle"), zoomEl: $("zoomPreview"),
+      titleEl: $("previewTitle"), hintEl: { hidden: true },
+      paneEl: $("preview"),
+      pointers: new Map(), pinch: null, drag: null, lastTap: null,
+    };
     const library = [];
     const held = [];
     const doneKeys = new Set();
@@ -505,6 +573,7 @@
       rail: RAIL_DEFAULT,
       paneFracs: [1, 1],
       showHeld: false,
+      preview: { open: false, kind: null, groupKey: null, photoId: null },
     };
     let outputDir = null;
     let photoSeq = 1;
@@ -894,14 +963,17 @@
       if (isCrownPhoto(photo) && photo.arrows && photo.arrows.length) {
         const xf = xfOf(slot);
         for (const ar of photo.arrows) drawArrow(ctx, ar, xf);
-        if (state.arrowPhotoId === photo.id) {
+        if (!slot.preview && state.arrowPhotoId === photo.id) {
           const sel = selectedArrow();
           if (sel) drawHandles(ctx, sel, xf);
         }
       }
       updateZoomLabel(slot);
     }
-    function drawAll() { for (const s of slotList) drawPane(s); }
+    function drawAll() {
+      for (const s of slotList) drawPane(s);
+      if (previewSlot && previewSlot.paneEl && !previewSlot.paneEl.hidden) drawPane(previewSlot);
+    }
     function onPaneResize(slot) {
       if (slot.paneEl.hidden) return;
       if (!slot.src) { drawPane(slot); return; }
@@ -917,7 +989,10 @@
         drawPane(slot);
       }
     }
-    function resizeVisible() { for (const s of slotList) onPaneResize(s); }
+    function resizeVisible() {
+      for (const s of slotList) onPaneResize(s);
+      if (previewSlot && previewSlot.paneEl && !previewSlot.paneEl.hidden) onPaneResize(previewSlot);
+    }
 
     function railDrawerMode() {
       return !!(railMq && railMq.matches && (library.length || held.length));
@@ -1034,6 +1109,195 @@
         state.arrowPhotoId = c ? c.id : null;
       }
     }
+    function closePreview(opts) {
+      if (!state.preview || !state.preview.open) {
+        if ($("preview")) $("preview").hidden = true;
+        return;
+      }
+      state.preview = { open: false, kind: null, groupKey: null, photoId: null };
+      $("preview").hidden = true;
+      previewSlot.photoId = null;
+      previewSlot.src = null;
+      previewSlot.w = 0; previewSlot.h = 0;
+      if (!(opts && opts.silent)) renderLibraryUI();
+    }
+    function previewPhotoList() {
+      if (!state.preview.open) return [];
+      if (state.preview.kind === "tree") {
+        const g = groupByKey(state.preview.groupKey);
+        return g ? g.photos.slice() : [];
+      }
+      const p = photoById(state.preview.photoId);
+      return p ? [p] : [];
+    }
+    function previewPairOf(group) {
+      if (!group) return [];
+      const sides = pickAutoSides(group);
+      const out = [];
+      if (sides.left) out.push(sides.left);
+      if (sides.right && sides.right !== sides.left) out.push(sides.right);
+      return out;
+    }
+    function renderPreview() {
+      const el = $("preview");
+      if (!el) return;
+      if (!state.preview.open) {
+        el.hidden = true;
+        return;
+      }
+      el.hidden = false;
+      const photo = photoById(state.preview.photoId);
+      const list = previewPhotoList();
+      if (photo) {
+        const bits = [];
+        if (photo.treeId) bits.push(photo.treeId);
+        bits.push(roleText(photo) || "相片");
+        bits.push(photo.name);
+        $("previewTitle").textContent = bits.join(" · ");
+        $("previewTitle").title = photo.name;
+      } else {
+        $("previewTitle").textContent = "沒有可預覽嘅相片";
+        $("previewTitle").title = "";
+      }
+      const sw = $("previewSwitch");
+      if (state.preview.kind === "tree" && list.length > 1) {
+        sw.hidden = false;
+        sw.innerHTML = "";
+        for (const p of list) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "small" + (p.id === state.preview.photoId ? " tool-on" : "");
+          b.textContent = roleText(p) || p.name;
+          b.addEventListener("click", () => {
+            state.preview.photoId = p.id;
+            renderPreview();
+            renderLibraryUI();
+          });
+          sw.appendChild(b);
+        }
+      } else {
+        sw.hidden = true;
+        sw.innerHTML = "";
+      }
+      const btnThis = $("btnAddThis");
+      const btnPair = $("btnAddPair");
+      const inCompare = !!(photo && state.compareIds.indexOf(photo.id) >= 0);
+      if (!photo) {
+        btnThis.disabled = true;
+        btnThis.textContent = "加入這張";
+      } else if (inCompare) {
+        btnThis.disabled = true;
+        btnThis.textContent = "已在對比";
+      } else {
+        btnThis.disabled = false;
+        btnThis.textContent = "加入這張";
+      }
+      let pair = [];
+      if (state.preview.kind === "tree") {
+        const g = groupByKey(state.preview.groupKey);
+        if (g) pair = previewPairOf(g);
+      }
+      if (pair.length >= 2) {
+        btnPair.hidden = false;
+        const allIn = pair.every((p) => state.compareIds.indexOf(p.id) >= 0);
+        btnPair.disabled = allIn;
+        btnPair.textContent = allIn ? "這對已在對比" : "加入這對";
+      } else {
+        btnPair.hidden = true;
+        btnPair.disabled = true;
+      }
+      if (photo) {
+        const same = previewSlot.photoId === photo.id && previewSlot.src === photo.src;
+        previewSlot.photoId = photo.id;
+        previewSlot.src = photo.src;
+        previewSlot.w = photo.w;
+        previewSlot.h = photo.h;
+        previewSlot.name = photo.name;
+        if (!same) restoreOrFit(previewSlot);
+        else drawPane(previewSlot);
+      } else {
+        previewSlot.photoId = null;
+        previewSlot.src = null;
+        previewSlot.w = 0; previewSlot.h = 0;
+        drawPane(previewSlot);
+      }
+      requestAnimationFrame(() => onPaneResize(previewSlot));
+    }
+    function openPreviewTree(group) {
+      if (!group) return;
+      const sides = pickAutoSides(group);
+      const first = sides.left || sides.right || group.photos[0] || null;
+      state.preview = {
+        open: true,
+        kind: "tree",
+        groupKey: group.key,
+        photoId: first ? first.id : null,
+      };
+      renderPreview();
+      renderLibraryUI();
+      if (railDrawerMode()) openRail(false);
+      const title = group.key === "__none__" ? "未識別" : (group.treeId || group.key);
+      setStatus("預覽「" + title + "」。撳「加入這張」或「加入這對」先會放入對比，而家對比中嘅相唔會因為揀列表而改到。");
+    }
+    function openPreviewPhoto(photo) {
+      if (!photo) return;
+      state.preview = {
+        open: true,
+        kind: "photo",
+        groupKey: photo.treeId || "__none__",
+        photoId: photo.id,
+      };
+      renderPreview();
+      renderLibraryUI();
+      if (railDrawerMode()) openRail(false);
+      setStatus("預覽「" + (photo.treeId ? photo.treeId + " " : "") + (roleText(photo) || photo.name) + "」。撳「加入這張」先會放入對比。要移走已在對比中嘅相，請撳相片欄右上角 ×。");
+    }
+    function addPreviewedPhoto() {
+      const photo = photoById(state.preview && state.preview.photoId);
+      if (!photo) return;
+      if (state.compareIds.indexOf(photo.id) >= 0) {
+        setStatus("「" + (photo.treeId ? photo.treeId + " " : "") + (roleText(photo) || photo.name) + "」已經在對比之中。要移走請撳相片欄右上角 ×。");
+        return;
+      }
+      if (state.compareIds.length >= MAX_COMPARE) {
+        setStatus("最多同時對比 3 張相片。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入。");
+        return;
+      }
+      if (photo.treeId) state.groupKey = photo.treeId;
+      if (photo.role === "crown" && !state.arrowPhotoId) state.arrowPhotoId = photo.id;
+      state.mode = "same";
+      closePreview({ silent: true });
+      setCompareIds(state.compareIds.concat([photo.id]));
+      const n = state.compareIds.length;
+      setStatus(n >= 3
+        ? "已加入對比（而家 3 張，已到上限）。要換另一張，請先撳相片欄右上角 ×。"
+        : "已加入對比（而家 " + n + " 張）。最多同時 3 張。");
+    }
+    function addPreviewedPair() {
+      if (!state.preview.open || state.preview.kind !== "tree") return;
+      const g = groupByKey(state.preview.groupKey);
+      const pair = previewPairOf(g);
+      if (pair.length < 2) {
+        addPreviewedPhoto();
+        return;
+      }
+      const fresh = pair.filter((p) => state.compareIds.indexOf(p.id) < 0);
+      if (!fresh.length) {
+        setStatus("呢對已經在對比之中。要移走請撳相片欄右上角 ×。");
+        return;
+      }
+      if (state.compareIds.length + fresh.length > MAX_COMPARE) {
+        setStatus("加入呢對會超過 3 張。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入；或者改撳「加入這張」只加入而家預覽嗰張。");
+        return;
+      }
+      if (g && g.key && g.key !== "__none__") state.groupKey = g.key;
+      const crown = pair.find((p) => p.role === "crown") || fresh.find((p) => p.role === "crown");
+      if (crown && !state.arrowPhotoId) state.arrowPhotoId = crown.id;
+      state.mode = "same";
+      closePreview({ silent: true });
+      setCompareIds(state.compareIds.concat(fresh.map((p) => p.id)));
+      setStatus("已加入呢對進入對比（而家 " + state.compareIds.length + " 張）。最多同時 3 張。");
+    }
     function setCompareIds(ids, opts) {
       const uniq = [];
       for (const id of ids) {
@@ -1056,7 +1320,7 @@
         return;
       }
       if (state.compareIds.length >= MAX_COMPARE) {
-        setStatus("最多同時對比 3 張相片。請先喺左邊列表取消其中一張（或撳相片欄右上角 ×），再揀新嘅相。");
+        setStatus("最多同時對比 3 張相片。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入。");
         return;
       }
       if (photo.treeId) state.groupKey = photo.treeId;
@@ -1074,6 +1338,7 @@
       if (p) toggleComparePhoto(p);
     }
     function applyGroup(group, opts) {
+      closePreview({ silent: true });
       if (!group) return;
       state.mode = (opts && opts.mode) || "same";
       if (state.mode === "near") { applyNearbyFrom(group); return; }
@@ -1089,6 +1354,7 @@
       setCompareIds(ids);
     }
     function applyNearbyFrom(group) {
+      closePreview({ silent: true });
       const list = numberedGroups();
       if (!list.length) return;
       let i = Math.max(0, list.findIndex((g) => g.key === (group && group.key)));
@@ -1123,6 +1389,7 @@
         }
       }
       renderLibraryUI();
+      if (state.preview.open) renderPreview();
       syncAnnUI();
       syncUndoUI();
       statusReady();
@@ -1198,11 +1465,18 @@
         if (complete) head.classList.add("ok");
         if (isDone) head.classList.add("done");
         if (g.photos.some((p) => state.compareIds.indexOf(p.id) >= 0)) head.classList.add("on");
+        if (state.preview.open && state.preview.kind === "tree" && state.preview.groupKey === g.key) head.classList.add("previewing");
         const mark = document.createElement("span");
         mark.className = "mark";
         const name = document.createElement("span");
         name.textContent = g.key === "__none__" ? "未識別" : g.treeId;
         head.appendChild(mark); head.appendChild(name);
+        if (state.preview.open && state.preview.kind === "tree" && state.preview.groupKey === g.key) {
+          const chip = document.createElement("span");
+          chip.className = "preview-chip";
+          chip.textContent = "預覽";
+          head.appendChild(chip);
+        }
         if (isDone) {
           const tag = document.createElement("span");
           tag.className = "done-tag";
@@ -1214,7 +1488,7 @@
         count.textContent = g.photos.length + " 張";
         head.appendChild(count);
         head.title = g.photos.map((p) => p.name).join("\n");
-        head.addEventListener("click", () => applyGroup(g));
+        head.addEventListener("click", () => openPreviewTree(g));
         block.appendChild(head);
         for (const p of g.photos) {
           const row = document.createElement("button");
@@ -1222,6 +1496,7 @@
           row.className = "tree-photo";
           const sel = state.compareIds.indexOf(p.id);
           if (sel >= 0) row.classList.add("on");
+          if (state.preview.open && state.preview.photoId === p.id) row.classList.add("previewing");
           const cv = document.createElement("canvas");
           cv.width = 48; cv.height = 36;
           const ctx = cv.getContext("2d");
@@ -1237,19 +1512,27 @@
           meta.appendChild(b); meta.appendChild(s);
           meta.title = p.name;
           row.appendChild(cv); row.appendChild(meta);
+          if (state.preview.open && state.preview.photoId === p.id) {
+            const chip = document.createElement("span");
+            chip.className = "preview-chip";
+            chip.textContent = "預覽";
+            row.appendChild(chip);
+          }
           if (sel >= 0) {
             const badge = document.createElement("span");
             badge.className = "badge";
             badge.textContent = String(sel + 1);
             row.appendChild(badge);
           }
-          row.addEventListener("click", () => toggleComparePhoto(p));
+          row.addEventListener("click", () => openPreviewPhoto(p));
           block.appendChild(row);
         }
         listEl.appendChild(block);
       }
-      const onHead = listEl.querySelector(".tree-head.on");
-      if (onHead) onHead.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      const focusEl = listEl.querySelector(".tree-photo.previewing") ||
+        listEl.querySelector(".tree-head.previewing") ||
+        listEl.querySelector(".tree-head.on");
+      if (focusEl) focusEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
 
       const g = currentGroup();
       let now = "尚未選編號";
@@ -1266,6 +1549,15 @@
         $("navNow").innerHTML = now + "<small>" + bits.join("　·　") + "</small>";
       } else {
         $("navNow").textContent = g ? (g.key === "__none__" ? "未識別檔名" : g.treeId) : "尚未選編號";
+      }
+      if (state.preview.open) {
+        const pp = photoById(state.preview.photoId);
+        const already = pp && state.compareIds.indexOf(pp.id) >= 0;
+        const plabel = pp
+          ? ((pp.treeId ? pp.treeId + " " : "") + (roleText(pp) || pp.name))
+          : (state.preview.groupKey === "__none__" ? "未識別" : (state.preview.groupKey || ""));
+        const note = already ? "（已在對比，選中唔會移走）" : "（撳加入先放入對比）";
+        $("navNow").innerHTML += "<small>預覽 " + plabel + " " + note + "</small>";
       }
       $("btnSwap").disabled = photos.length < 2;
       $("btnNear").classList.toggle("tool-on", state.mode === "near");
@@ -1574,6 +1866,16 @@
       slot.pointers.set(ev.pointerId, [x, y]);
       if (slot.pointers.size >= 2) { startPinch(slot); drawPane(slot); return; }
       if (!slot.src) return;
+      if (slot.preview) {
+        if (maybeDoubleTap(slot, x, y, ev)) {
+          toggleZoomAt(slot, x, y);
+          slot.drag = { type: "ignore" };
+          return;
+        }
+        slot.drag = { type: "pan", lastX: x, lastY: y };
+        slot.stage.classList.add("panning");
+        return;
+      }
       if (slotIsCrown(slot)) setArrowHostFromSlot(slot);
       if (maybeDoubleTap(slot, x, y, ev) && !(state.addMode && slotIsCrown(slot))) {
         toggleZoomAt(slot, x, y);
@@ -1793,6 +2095,7 @@
         zoomAt(slot, x, y, slot.scale * Math.exp(-ev.deltaY * 0.0018));
       }, { passive: false });
       cv.addEventListener("contextmenu", (ev) => ev.preventDefault());
+      if (slot.preview) return;
       const stage = slot.stage;
       ["dragenter", "dragover"].forEach((type) => {
         stage.addEventListener(type, (ev) => {
@@ -2013,6 +2316,7 @@
       state.mode = "same";
       state.addMode = false;
       state.showHeld = false;
+      closePreview({ silent: true });
       showAssignment();
       setStatus("已清除全部相片。相片只留在此裝置，未匯出嘅改動已經唔見。");
     }
@@ -2145,6 +2449,16 @@
         $("btn100" + i).addEventListener("click", () => zoom100(slotList[i]));
         $("btnUnslot" + i).addEventListener("click", () => removeCompareAt(i));
       }
+      $("btnZoomInPreview").addEventListener("click", () => zoomBy(previewSlot, 1.25));
+      $("btnZoomOutPreview").addEventListener("click", () => zoomBy(previewSlot, 1 / 1.25));
+      $("btnFitPreview").addEventListener("click", () => fitSlot(previewSlot));
+      $("btn100Preview").addEventListener("click", () => zoom100(previewSlot));
+      $("btnAddThis").addEventListener("click", () => addPreviewedPhoto());
+      $("btnAddPair").addEventListener("click", () => addPreviewedPair());
+      $("btnClosePreview").addEventListener("click", () => {
+        closePreview();
+        setStatus("已關閉預覽。對比仍然係加入前嗰組，沒有因為預覽而改到。");
+      });
       $("btnAddArrow").addEventListener("click", () => {
         if (!arrowHost() || !slotOfHost() || !slotOfHost().src) {
           setStatus("請先喺對比之中選一張樹冠（Crown）相片，先至可以加箭咀。");
@@ -2223,6 +2537,12 @@
           if (selectedArrow()) { ev.preventDefault(); $("btnDelArrow").click(); }
         }
         if (ev.key === "Escape") {
+          if (state.preview.open) {
+            ev.preventDefault();
+            closePreview();
+            setStatus("已關閉預覽。對比沒有因為預覽而改到。");
+            return;
+          }
           state.addMode = false; state.selectedId = null;
           if (railDrawerMode()) openRail(false);
           syncAnnUI(); drawAll();
@@ -2238,6 +2558,7 @@
       });
       const ro = new ResizeObserver(() => resizeVisible());
       for (const s of slotList) ro.observe(s.stage);
+      if (previewSlot.stage) ro.observe(previewSlot.stage);
       railMq = window.matchMedia("(max-width: 800px) and (orientation: portrait)");
       const onMq = () => updateRailToggle();
       if (railMq.addEventListener) railMq.addEventListener("change", onMq);
@@ -2247,6 +2568,7 @@
     }
     bindSplits();
     for (const s of slotList) bindSlot(s);
+    bindSlot(previewSlot);
     bindUI();
     $("pane2").hidden = true;
     $("split1").hidden = true;

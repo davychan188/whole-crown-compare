@@ -290,6 +290,8 @@
     .pane-title.is-crown { color: var(--accent); }
     .fname { color: var(--muted); font-size: 11px; min-width: 0; flex: 1 1 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .zoom-tools { display: flex; align-items: center; gap: 3px; margin-left: auto; flex: none; }
+    .zoom-tools .btn-export-one { font-weight: 700; }
+    .arrow-bar .btn-export-one { margin-left: auto; font-weight: 700; }
     .zoom-label { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 3em; text-align: right; }
     .pane-stage {
       position: relative; flex: 1 1 auto; width: 100%; height: 100%;
@@ -352,7 +354,7 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.6.1">版本 1.6.1</span>
+      <span class="ver" id="appVersion" title="版本 1.7.0">版本 1.7.0</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
@@ -361,7 +363,7 @@
       <span class="topbar-grow"></span>
       <div class="out-dir" id="outDirLabel" hidden></div>
       <button type="button" id="btnPickOut" hidden title="揀一個資料夾，匯出已改相片會直接存入">揀輸出資料夾</button>
-      <button type="button" id="btnExport" class="primary" title="匯出已改相片（可揀資料夾直接存入）">匯出</button>
+      <button type="button" id="btnExport" class="primary" title="一次過匯出所有尚未匯出嘅已改相片（可揀資料夾直接存入）">匯出</button>
       <div class="more" id="moreWrap">
         <button type="button" id="btnMore" aria-expanded="false" aria-haspopup="true">更多</button>
       </div>
@@ -419,6 +421,7 @@
             </select>
           </div>
           <button type="button" id="btnDelArrowBar" class="danger small" disabled>刪除選取</button>
+          <button type="button" id="btnExportThis" class="primary small btn-export-one" disabled title="只匯出而家呢張已改樹冠相">匯出這張</button>
         </div>
         <div class="panes" id="panes">
       <section class="pane" id="pane0">
@@ -431,6 +434,7 @@
             <button type="button" class="icon" id="btnZoomIn0" title="放大" aria-label="放大">+</button>
             <button type="button" id="btnFit0">適合</button>
             <button type="button" id="btn1000" title="實際像素 100%">100%</button>
+            <button type="button" id="btnExportPane0" class="small btn-export-one" hidden title="匯出這張已改相片">匯出這張</button>
             <button type="button" class="icon small" id="btnUnslot0" title="從對比移走" aria-label="從對比移走">×</button>
           </div>
         </div>
@@ -455,6 +459,7 @@
             <button type="button" class="icon" id="btnZoomIn1" title="放大" aria-label="放大">+</button>
             <button type="button" id="btnFit1">適合</button>
             <button type="button" id="btn1001" title="實際像素 100%">100%</button>
+            <button type="button" id="btnExportPane1" class="small btn-export-one" hidden title="匯出這張已改相片">匯出這張</button>
             <button type="button" class="icon small" id="btnUnslot1" title="從對比移走" aria-label="從對比移走">×</button>
           </div>
         </div>
@@ -479,6 +484,7 @@
             <button type="button" class="icon" id="btnZoomIn2" title="放大" aria-label="放大">+</button>
             <button type="button" id="btnFit2">適合</button>
             <button type="button" id="btn1002" title="實際像素 100%">100%</button>
+            <button type="button" id="btnExportPane2" class="small btn-export-one" hidden title="匯出這張已改相片">匯出這張</button>
             <button type="button" class="icon small" id="btnUnslot2" title="從對比移走" aria-label="從對比移走">×</button>
           </div>
         </div>
@@ -539,11 +545,11 @@
         <button type="button" id="btnDelArrow" class="danger" disabled>刪除選取</button>
         <button type="button" id="btnClearArrows" class="danger" disabled>清除全部箭咀</button>
       </div>
-      <div class="more-help">選取箭咀或撳「加箭咀」後，可在相片上方直接調大細、長度同顏色。左邊列表選中只係預覽，要撳「加入這張」或「加入這對」先會放入對比。匯出或完成呢組時，支援嘅瀏覽器會先請你揀資料夾，再把已改相片直接存入。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
+      <div class="more-help">選取箭咀或撳「加箭咀」後，可在相片上方直接調大細、長度同顏色。「完成呢組」只會標記完成並去下一組（自動進入加箭咀），唔會即刻匯出。單張可撳「匯出這張」；全部改完後撳「匯出」可一次過輸出尚未匯出嘅已改相片。左邊列表選中只係預覽，要撳「加入這張」或「加入這對」先會放入對比。 · <kbd>Delete</kbd> 刪除箭咀 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 上一步</div>
     </div>
   <script>
   (function () {
-    const VERSION = "1.6.1";
+    const VERSION = "1.7.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -843,6 +849,50 @@
     }
     function photoHasUnsavedEdits(p) {
       return !!(p && p.arrows && p.arrows.length && p.exportedRev !== arrowRev(p));
+    }
+    function unsavedEditedPhotos() { return editedPhotos().filter(photoHasUnsavedEdits); }
+    function photoForExportThis() {
+      const host = arrowHost();
+      if (host && host.arrows && host.arrows.length) return host;
+      return comparePhotos().find((p) => p.arrows && p.arrows.length) || null;
+    }
+    function syncExportThisUI() {
+      const host = photoForExportThis();
+      const btn = $("btnExportThis");
+      if (btn) {
+        btn.disabled = !host;
+        btn.title = host ? ("只匯出這張「" + host.name + "」") : "請先喺樹冠相片加箭咀";
+      }
+      for (const slot of slotList) {
+        const b = $("btnExportPane" + slot.index);
+        if (!b) continue;
+        const photo = slotPhoto(slot);
+        const can = !!(photo && photo.arrows && photo.arrows.length && slot.paneEl && !slot.paneEl.hidden);
+        b.hidden = !can;
+        b.disabled = !can;
+        b.title = can ? ("匯出這張「" + photo.name + "」") : "這張相尚未加箭咀";
+      }
+    }
+    async function exportThisPhoto(photo) {
+      photo = photo || photoForExportThis();
+      if (!photo) {
+        setStatus("請先喺樹冠相片加箭咀，先可以匯出這張。");
+        return { ok: false, empty: true };
+      }
+      if (!photo.arrows || !photo.arrows.length) {
+        setStatus("「" + photo.name + "」尚未加箭咀，沒有可匯出嘅改動。");
+        return { ok: false, empty: true };
+      }
+      return exportEdited([photo], { one: true });
+    }
+    function startBatchExport() {
+      const unsaved = unsavedEditedPhotos();
+      if (!unsaved.length) {
+        if (editedPhotos().length) setStatus("沒有尚未匯出嘅已改相片（早前已匯出）。要再存某張，請撳該張相嘅「匯出這張」。");
+        else setStatus("尚未喺樹冠相片加箭咀，沒有已改相片可匯出。");
+        return Promise.resolve({ ok: false, empty: true });
+      }
+      return exportEdited(unsaved, { batch: true });
     }
     function photosForKey(key) {
       if (!key) return [];
@@ -1357,9 +1407,23 @@
       const p = photoById(state.compareIds[index]);
       if (p) toggleComparePhoto(p);
     }
+    function armAddArrowForCrown() {
+      const crown = comparePhotos().find((p) => p && p.role === "crown");
+      if (!crown) {
+        state.addMode = false;
+        syncAnnUI();
+        return false;
+      }
+      state.arrowPhotoId = crown.id;
+      state.addMode = true;
+      state.selectedId = null;
+      syncAnnUI();
+      return true;
+    }
     function applyGroup(group, opts) {
       closePreview({ silent: true });
       if (!group) return;
+      state.addMode = false;
       state.mode = (opts && opts.mode) || "same";
       if (state.mode === "near") { applyNearbyFrom(group); return; }
       state.groupKey = group.key;
@@ -1375,6 +1439,7 @@
     }
     function applyNearbyFrom(group) {
       closePreview({ silent: true });
+      state.addMode = false;
       const list = numberedGroups();
       if (!list.length) return;
       let i = Math.max(0, list.findIndex((g) => g.key === (group && group.key)));
@@ -1445,9 +1510,18 @@
       if (!list.length) return;
       let i = list.findIndex((g) => g.key === state.groupKey);
       if (i < 0) i = 0;
+      const fromKey = list[i] ? list[i].key : state.groupKey;
       i = clamp(i + dir, 0, list.length - 1);
-      if (state.mode === "near") applyNearbyFrom(list[i]);
-      else applyGroup(list[i]);
+      const to = list[i];
+      if (!to || (to.key === fromKey && to.key === state.groupKey)) return;
+      if (state.mode === "near") applyNearbyFrom(to);
+      else applyGroup(to);
+      if (dir > 0) {
+        const title = to.key === "__none__" ? "未識別" : (to.treeId || to.key);
+        if (armAddArrowForCrown()) {
+          setStatus("已前往「" + title + "」。已進入加箭咀模式，可直接喺樹冠相拖曳畫出箭咀。");
+        }
+      }
     }
     function roleText(p) { return p.roleLabel || (p.role === "unknown" ? "未標角度" : p.role); }
 
@@ -1810,37 +1884,45 @@
         return;
       }
       const key = g.key;
-      const edited = photosForKey(key).filter((p) => p.arrows && p.arrows.length);
-      const unsaved = edited.filter(photoHasUnsavedEdits);
-      let exported = null;
-      if (unsaved.length) {
-        exported = await exportEdited(unsaved, { fromComplete: true });
-        if (!exported.ok) {
-          if (exported.aborted) setStatus("未有匯出，所以尚未標記完成。請再試「完成呢組」。");
-          return;
-        }
-      }
+      const title = g.treeId || key;
       doneKeys.add(key);
       const next = nextIncompleteSet(key);
-      let msg;
-      const title = g.treeId || key;
-      if (exported && exported.ok) {
-        const via = exported.via === "dir" && outputDir ? ("已存入「" + outputDir.name + "」") : "已下載";
-        msg = "已完成「" + title + "」，" + via + " " + exported.names.join("、") + "。";
-      } else if (edited.length) {
-        msg = "已完成「" + title + "」（已改相片早前已匯出）。";
-      } else {
-        msg = "已完成「" + title + "」，呢組沒有已改相片要匯出。";
-      }
+      const unsaved = editedPhotos().filter(photoHasUnsavedEdits);
+      const edited = editedPhotos();
       if (next && next.key !== key) {
         applyGroup(next);
-        msg += "已前往下一組「" + (next.treeId || next.key) + "」。";
-      } else {
-        renderLibraryUI();
-        syncFinishUI();
-        msg += "全部組已經完成。";
+        let msg = "已完成「" + title + "」。已前往下一組「" + (next.treeId || next.key) + "」。";
+        if (armAddArrowForCrown()) {
+          msg += "可直接喺樹冠相拖曳加箭咀。";
+        } else {
+          msg += "呢組對比中未有樹冠相，所以未打開加箭咀。";
+        }
+        msg += "完成呢組不會匯出；可以隨時撳「匯出這張」輸出單張，或撳「匯出」一次過輸出尚未匯出嘅已改相片。";
+        setStatus(msg);
+        return;
       }
-      setStatus(msg);
+      renderLibraryUI();
+      syncFinishUI();
+      state.addMode = false;
+      syncAnnUI();
+      if (unsaved.length) {
+        const ok = window.confirm("全部組已經完成。要而家一次過匯出 " + unsaved.length + " 張已改樹冠相片嗎？（亦可稍後撳「匯出」一次過，或喺單張相撳「匯出這張」。）");
+        if (ok) {
+          const exported = await exportEdited(unsaved, { fromComplete: true });
+          if (exported && exported.ok) {
+            const via = exported.via === "dir" && outputDir ? ("已存入「" + outputDir.name + "」") : "已下載";
+            setStatus("全部組已經完成。" + via + " " + exported.names.join("、") + "。");
+          } else {
+            setStatus("全部組已經完成。未有匯出。改動仍然保留，可隨時撳「匯出這張」，或撳「匯出」一次過輸出尚未匯出嘅已改相片。");
+          }
+        } else {
+          setStatus("全部組已經完成。未有匯出。改動仍然保留，可隨時撳「匯出這張」，或撳「匯出」一次過輸出尚未匯出嘅已改相片。");
+        }
+      } else if (edited.length) {
+        setStatus("全部組已經完成。已改相片早前已匯出。若要再存某張，可撳「匯出這張」。");
+      } else {
+        setStatus("全部組已經完成。呢批沒有已改相片要匯出。");
+      }
     }
     function uncompleteCurrentSet() {
       const g = currentGroup();
@@ -2037,6 +2119,7 @@
       }
       const delBar = $("btnDelArrowBar");
       if (delBar) delBar.disabled = !sel;
+      syncExportThisUI();
     }
     function onPointerMove(slot, ev) {
       if (!slot.pointers.has(ev.pointerId)) return;
@@ -2153,7 +2236,7 @@
         label.classList.remove("set");
         label.textContent = "";
         label.title = "";
-        $("btnExport").title = "匯出已改相片（此瀏覽器會下載；iPad／Safari 通常不能直接揀資料夾）";
+        $("btnExport").title = "一次過匯出尚未匯出嘅已改相片（此瀏覽器會下載；iPad／Safari 通常不能直接揀資料夾）";
         return;
       }
       btn.hidden = false;
@@ -2164,7 +2247,7 @@
         label.title = "已選輸出資料夾「" + (outputDir.name || "") + "」，匯出會直接存入";
         btn.textContent = "更改資料夾";
         btn.title = "更改輸出資料夾（而家：「" + (outputDir.name || "") + "」）";
-        $("btnExport").title = "匯出已改相片，直接存入「" + (outputDir.name || "已選資料夾") + "」";
+        $("btnExport").title = "一次過匯出尚未匯出嘅已改相片，直接存入「" + (outputDir.name || "已選資料夾") + "」";
       } else {
         label.hidden = true;
         label.classList.remove("set");
@@ -2172,7 +2255,7 @@
         label.title = "";
         btn.textContent = "揀輸出資料夾";
         btn.title = "揀一個資料夾，匯出已改相片會直接存入";
-        $("btnExport").title = "匯出已改相片（會先請你揀資料夾，再直接存入）";
+        $("btnExport").title = "一次過匯出尚未匯出嘅已改相片（會先請你揀資料夾，再直接存入）";
       }
     }
     async function ensureOutputDirAccess(dir) {
@@ -2637,7 +2720,14 @@
       });
       $("btnUndo").addEventListener("click", undo);
       $("btnRedo").addEventListener("click", redo);
-      $("btnExport").addEventListener("click", () => { exportEdited().catch((err) => { console.error(err); setStatus("匯出失敗，請再試。"); }); });
+      $("btnExport").addEventListener("click", () => { startBatchExport().catch((err) => { console.error(err); setStatus("匯出失敗，請再試。"); }); });
+      $("btnExportThis").addEventListener("click", () => { exportThisPhoto().catch((err) => { console.error(err); setStatus("匯出失敗，請再試。"); }); });
+      for (let i = 0; i < 3; i++) {
+        $("btnExportPane" + i).addEventListener("click", ((idx) => () => {
+          const photo = slotPhoto(slotList[idx]);
+          exportThisPhoto(photo).catch((err) => { console.error(err); setStatus("匯出失敗，請再試。"); });
+        })(i));
+      }
       $("btnPickOut").addEventListener("click", () => { pickOutputDir().catch(() => {}); });
       document.addEventListener("keydown", (ev) => {
         const tag = (ev.target && ev.target.tagName) || "";
@@ -2689,7 +2779,7 @@
     $("split1").hidden = true;
     syncAnnUI();
     drawAll();
-    setStatus("相片只留在此裝置，唔會上傳。一次載入會自動只抽出 Whole view 同 Crown。撳「完成呢組」會匯出呢組已改樹冠並前往下一組。");
+    setStatus("相片只留在此裝置，唔會上傳。一次載入會自動只抽出 Whole view 同 Crown。撳「完成呢組」會前往下一組並可直接加箭咀；全部改完後撳「匯出」一次過輸出已改相片。");
   })();
   </script>
 </body>

@@ -166,6 +166,43 @@
       border-radius: 8px; padding: 8px; font-size: 12px; margin: 6px 8px 0;
     }
     .suggest[hidden] { display: none !important; }
+    .pair-pick {
+      flex: none;
+      padding: 6px;
+      border-bottom: 1px solid var(--line);
+      background: #181a1b;
+    }
+    .pair-pick[hidden] { display: none !important; }
+    .pair-pick.offer {
+      background: rgba(255, 140, 0, .12);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .pair-pick-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+    .pair-pick-title { font-weight: 800; font-size: 12px; line-height: 1.3; }
+    .pair-pick-hint { font-size: 11px; color: var(--muted); line-height: 1.35; }
+    .pair-pick-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .pair-item {
+      display: flex; flex-direction: column; align-items: stretch; gap: 3px;
+      min-height: 44px; padding: 4px;
+      border: 1px solid var(--line); border-radius: 8px;
+      background: #141516;
+      text-align: left;
+    }
+    .pair-item:hover { border-color: #666; }
+    .pair-item canvas {
+      width: 100%; height: 44px; border-radius: 4px;
+      background: #111; display: block;
+    }
+    .pair-item .pl {
+      font-size: 11px; font-weight: 700; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pair-item.on { border-color: var(--accent); background: var(--accent-dim); }
+    .pair-item.pending { border-color: #ffd080; box-shadow: 0 0 0 1px #ffd080; }
     .rail-list { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: 12px; }
     .tree-group { border-bottom: 1px solid var(--line); }
     .tree-head {
@@ -354,7 +391,7 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.8.1">版本 1.8.1</span>
+      <span class="ver" id="appVersion" title="版本 1.9.0">版本 1.9.0</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
@@ -388,6 +425,13 @@
               <button type="button" id="btnFinishRail" class="finish" disabled>完成呢組</button>
               <button type="button" id="btnUnfinishRail" hidden>取消完成</button>
             </div>
+          </div>
+          <div class="pair-pick" id="pairPick" hidden>
+            <div class="pair-pick-head">
+              <div class="pair-pick-title">這組選兩張對比</div>
+              <div class="pair-pick-hint" id="pairPickHint">預設已放 Whole view 同 Crown。直接撳兩張即可換對。</div>
+            </div>
+            <div class="pair-pick-row" id="pairPickRow"></div>
           </div>
           <div class="suggest" id="suggest" hidden></div>
           <div class="rail-list" id="railList"></div>
@@ -549,7 +593,7 @@
     </div>
   <script>
   (function () {
-    const VERSION = "1.8.1";
+    const VERSION = "1.9.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -600,6 +644,8 @@
       paneFracs: [1, 1],
       showHeld: false,
       preview: { open: false, kind: null, groupKey: null, photoId: null },
+      pairPickPending: [],
+      pairPickOffer: false,
     };
     let outputDir = null;
     let photoSeq = 1;
@@ -734,6 +780,10 @@
       return role === "taper" || role === "imbalance";
     }
     function isLibraryRole(role) { return isPairRole(role) || isOptionalRole(role); }
+    function eligiblePhotosOf(group) {
+      if (!group) return [];
+      return group.photos.filter((p) => isLibraryRole(p.role)).slice().sort(comparePhotosByRole);
+    }
     function isComparePhoto(photo) { return !!(photo && state.compareIds.indexOf(photo.id) >= 0); }
     function slotIsDrawable(slot) { return !!(slot && !slot.preview && isComparePhoto(slotPhoto(slot))); }
     function roleSortKey(p) {
@@ -1465,6 +1515,8 @@
       closePreview({ silent: true });
       if (!group) return;
       state.addMode = false;
+      state.pairPickPending = [];
+      if (!(opts && opts.keepOffer)) state.pairPickOffer = false;
       state.mode = (opts && opts.mode) || "same";
       if (state.mode === "near") { applyNearbyFrom(group); return; }
       state.groupKey = group.key;
@@ -1559,9 +1611,131 @@
       else applyGroup(to);
       if (dir > 0) {
         const title = to.key === "__none__" ? "未識別" : (to.treeId || to.key);
+        offerPairPick();
+        let msg = "已前往「" + title + "」。";
         if (armAddArrowForCrown()) {
-          setStatus("已前往「" + title + "」。已進入加箭咀模式，可直接喺" + addArrowPlaceLabel() + "拖曳畫出箭咀。");
+          msg += "已進入加箭咀模式，可直接喺" + addArrowPlaceLabel() + "拖曳畫出箭咀。";
         }
+        if (eligiblePhotosOf(to).length >= 2) {
+          msg += "若要改用呢組其他兩張，可喺左邊「這組選兩張對比」直接撳兩張。";
+        }
+        setStatus(msg);
+      }
+    }
+    function offerPairPick() {
+      state.pairPickPending = [];
+      state.pairPickOffer = true;
+      if (railDrawerMode()) openRail(true);
+      else if ($("workspace") && $("workspace").classList.contains("rail-collapsed")) openRail(true);
+      renderPairPick();
+    }
+    function orderPickedPair(photos) {
+      const list = (photos || []).filter(Boolean).slice(0, 2);
+      const score = (p) => p.role === "whole" ? 0 : p.role === "crown" ? 1 : 2;
+      return list.slice().sort((a, b) => score(a) - score(b) || comparePhotosByRole(a, b));
+    }
+    function applyPickedPair(photos) {
+      const list = orderPickedPair(photos);
+      if (list.length < 2) return;
+      closePreview({ silent: true });
+      state.mode = "same";
+      if (list[0].treeId) state.groupKey = list[0].treeId;
+      state.pairPickPending = [];
+      state.pairPickOffer = false;
+      state.selectedId = null;
+      const host = list.find((p) => p.role === "crown") || list[1] || list[0];
+      state.arrowPhotoId = host.id;
+      setCompareIds(list.map((p) => p.id));
+      const labels = list.map((p) => "「" + (roleText(p) || p.name) + "」").join(" 同 ");
+      let msg = "已改用 " + labels + " 對比。";
+      if (armAddArrowForCrown()) msg += "可直接喺" + addArrowPlaceLabel() + "拖曳畫出箭咀。";
+      setStatus(msg);
+    }
+    function onPairPickTap(photo) {
+      if (!photo) return;
+      const pending = (state.pairPickPending || []).slice();
+      const ix = pending.indexOf(photo.id);
+      if (ix >= 0) {
+        pending.splice(ix, 1);
+        state.pairPickPending = pending;
+        renderPairPick();
+        if (pending.length) {
+          const first = photoById(pending[0]);
+          setStatus("已選「" + (first ? (roleText(first) || first.name) : "") + "」，再撳多一張即時對比。");
+        } else {
+          setStatus("已取消選取。再撳兩張可即時換呢組對比。");
+        }
+        return;
+      }
+      if (pending.length >= 1) {
+        const first = photoById(pending[0]);
+        if (!first || first.id === photo.id) {
+          state.pairPickPending = [photo.id];
+          renderPairPick();
+          return;
+        }
+        applyPickedPair([first, photo]);
+        return;
+      }
+      state.pairPickPending = [photo.id];
+      renderPairPick();
+      setStatus("已選「" + (roleText(photo) || photo.name) + "」，再撳多一張即時對比。");
+    }
+    function renderPairPick() {
+      const box = $("pairPick");
+      const row = $("pairPickRow");
+      const hint = $("pairPickHint");
+      if (!box || !row) return;
+      const g = currentGroup();
+      const can = !!(g && g.key && g.key !== "__none__" && state.mode !== "near");
+      const photos = can ? eligiblePhotosOf(g) : [];
+      if (!can || photos.length < 2) {
+        box.hidden = true;
+        box.classList.remove("offer");
+        row.innerHTML = "";
+        return;
+      }
+      box.hidden = false;
+      box.classList.toggle("offer", !!state.pairPickOffer);
+      const pending = state.pairPickPending || [];
+      const current = new Set(state.compareIds);
+      if (hint) {
+        if (pending.length === 1) {
+          const first = photoById(pending[0]);
+          hint.textContent = "已選「" + (first ? (roleText(first) || first.name) : "") + "」，再撳多一張即時對比。";
+        } else {
+          const now = comparePhotos().filter((p) => p.treeId === g.treeId || (!p.treeId && !g.treeId));
+          const same = now.length >= 2 ? now : comparePhotos();
+          if (same.length >= 2) {
+            hint.textContent = "而家係「" + (roleText(same[0]) || same[0].name) + "」同「" + (roleText(same[1]) || same[1].name) + "」。要換就直接撳兩張。";
+          } else {
+            hint.textContent = "直接撳兩張，即時作為呢組對比。";
+          }
+        }
+      }
+      row.innerHTML = "";
+      for (const photo of photos) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pair-item";
+        if (pending.indexOf(photo.id) >= 0) btn.classList.add("pending");
+        else if (!pending.length && current.has(photo.id)) btn.classList.add("on");
+        const cv = document.createElement("canvas");
+        cv.width = 96; cv.height = 72;
+        const ctx = cv.getContext("2d");
+        if (photo.src && photo.w && photo.h) {
+          const sc = Math.min(96 / photo.w, 72 / photo.h);
+          const dw = photo.w * sc, dh = photo.h * sc;
+          ctx.drawImage(photo.src, (96 - dw) / 2, (72 - dh) / 2, dw, dh);
+        }
+        const lab = document.createElement("span");
+        lab.className = "pl";
+        lab.textContent = roleText(photo) || photo.name;
+        btn.appendChild(cv);
+        btn.appendChild(lab);
+        btn.title = (roleText(photo) || "") + " · " + photo.name;
+        btn.addEventListener("click", () => onPairPickTap(photo));
+        row.appendChild(btn);
       }
     }
     function roleText(p) { return p.roleLabel || (p.role === "unknown" ? "未標角度" : p.role); }
@@ -1577,6 +1751,7 @@
       if (!has) {
         listEl.innerHTML = "";
         $("suggest").hidden = true;
+        if ($("pairPick")) { $("pairPick").hidden = true; $("pairPick").classList.remove("offer"); }
         $("navNow").textContent = "尚未選編號";
         $("btnSwap").disabled = true;
         $("btnPrev").disabled = true;
@@ -1719,6 +1894,7 @@
           sug.appendChild(span); sug.appendChild(yes); sug.appendChild(no);
         } else sug.hidden = true;
       } else sug.hidden = true;
+      renderPairPick();
       renderHeldBox();
       syncFinishUI();
     }
@@ -1938,11 +2114,15 @@
       const edited = editedPhotos();
       if (next && next.key !== key) {
         applyGroup(next);
+        offerPairPick();
         let msg = "已完成「" + title + "」。已前往下一組「" + (next.treeId || next.key) + "」。";
         if (armAddArrowForCrown()) {
           msg += "可直接喺" + addArrowPlaceLabel() + "拖曳加箭咀。";
         } else {
           msg += "呢組對比中未有可加箭咀嘅相片，所以未打開加箭咀。";
+        }
+        if (eligiblePhotosOf(next).length >= 2) {
+          msg += "若要改用呢組其他兩張，可喺左邊「這組選兩張對比」直接撳兩張。";
         }
         msg += "完成呢組不會匯出；可以隨時撳「匯出這張」輸出單張，或撳「匯出」一次過輸出尚未匯出嘅已改相片。";
         setStatus(msg);
@@ -2522,6 +2702,8 @@
       state.mode = "same";
       state.addMode = false;
       state.showHeld = false;
+      state.pairPickPending = [];
+      state.pairPickOffer = false;
       closePreview({ silent: true });
       showAssignment();
       setStatus("已清除全部相片。相片只留在此裝置，未匯出嘅改動已經唔見。");

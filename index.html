@@ -354,7 +354,7 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.7.0">版本 1.7.0</span>
+      <span class="ver" id="appVersion" title="版本 1.8.0">版本 1.8.0</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
@@ -421,7 +421,7 @@
             </select>
           </div>
           <button type="button" id="btnDelArrowBar" class="danger small" disabled>刪除選取</button>
-          <button type="button" id="btnExportThis" class="primary small btn-export-one" disabled title="只匯出而家呢張已改樹冠相">匯出這張</button>
+          <button type="button" id="btnExportThis" class="primary small btn-export-one" disabled title="只匯出而家呢張已改相片">匯出這張</button>
         </div>
         <div class="panes" id="panes">
       <section class="pane" id="pane0">
@@ -468,7 +468,7 @@
           <div class="hint" id="hint1">
             <div>
               <strong>載入樹冠相片</strong>
-              一次載入後會按檔名編號自動配對。只可以喺樹冠相加箭咀；匯出時只會輸出已加箭咀嘅原相。
+              一次載入會自動配對 Whole view 同 Crown。Poor taper、Imbalanced crown、Trunk base、Tag 會列在同一樹號，可揀選加入，唔會自動放入對比。可喺對比相片加箭咀；匯出只會輸出已加箭咀嘅原相。
             </div>
           </div>
         </div>
@@ -549,7 +549,7 @@
     </div>
   <script>
   (function () {
-    const VERSION = "1.7.0";
+    const VERSION = "1.8.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -635,15 +635,44 @@
       const r = normRoleText(raw).toUpperCase();
       const glued = r.replace(/\s+/g, "");
       if (!r) return { role: "unknown", label: "" };
-      if (r === "TAG" || r === "標籤" || r === "吊牌") return { role: "other", label: "Tag" };
-      if (r === "TRUNK BASE" || glued === "TRUNKBASE" || r === "樹幹基部" || r === "基部") return { role: "other", label: "Trunk base" };
+      // Optional / named roles first so "Imbalanced crown" and "Wilted crown" are never generic Crown.
+      if (
+        r === "IMBALANCED CROWN" || glued === "IMBALANCEDCROWN" ||
+        r === "IMBALANCE CROWN" || glued === "IMBALANCECROWN" ||
+        r === "UNBALANCED CROWN" || glued === "UNBALANCEDCROWN" ||
+        r === "UNBALANCE CROWN" || glued === "UNBALANCECROWN" ||
+        r === "樹冠不平衡" || r === "偏冠" || r === "不平衡樹冠" ||
+        /IMBALANCED\s*CROWN|UNBALANCED\s*CROWN|樹冠不平衡|偏冠/.test(r)
+      ) return { role: "imbalance", label: "Imbalanced crown" };
+      if (
+        r === "POOR TAPER" || glued === "POORTAPER" ||
+        r === "尖削不良" || r === "尖削" ||
+        /POOR\s*TAPER|尖削不良/.test(r)
+      ) return { role: "taper", label: "Poor taper" };
+      if (
+        r === "TRUNK BASE" || glued === "TRUNKBASE" ||
+        r === "樹幹基部" || r === "基部" || r === "樹基部" ||
+        /TRUNK\s*BASE|樹幹基部/.test(r)
+      ) return { role: "trunk", label: "Trunk base" };
+      if (
+        r === "TAG" || glued === "TAG" ||
+        r === "標籤" || r === "樹牌" || r === "吊牌" ||
+        /(^|\s)(TAG|標籤|樹牌|吊牌)(\s|$)/.test(r)
+      ) return { role: "tag", label: "Tag" };
+      if (/WILTED\s*CROWN|WILTEDCROWN|枯萎樹冠|凋萎樹冠/.test(r) || glued === "WILTEDCROWN") {
+        return { role: "other", label: raw || "Wilted crown" };
+      }
       if (r === "WHOLE VIEW" || glued === "WHOLEVIEW" || r === "WHOLE" || r === "WV" || r === "W VIEW" ||
           r === "整棵" || r === "整棵樹" || r === "全株" || r === "全景") {
         return { role: "whole", label: "Whole view" };
       }
       if (r === "CROWN" || r === "CW" || r === "樹冠") return { role: "crown", label: "Crown" };
-      if (/整棵|WHOLE\s*VIEW|WHOLEVIEW/.test(r) && !/WILT/.test(r)) return { role: "whole", label: raw || "Whole view" };
-      if ((/(^|\s)(CROWN|樹冠)(\s|$)/.test(r) || glued === "CROWN") && !/WILT/.test(r)) return { role: "crown", label: raw || "Crown" };
+      if (/整棵|WHOLE\s*VIEW|WHOLEVIEW/.test(r) && !/WILT|IMBALANCE|UNBALANCE|偏冠/.test(r)) {
+        return { role: "whole", label: "Whole view" };
+      }
+      if ((/(^|\s)(CROWN|樹冠)(\s|$)/.test(r) || glued === "CROWN") && !/WILT|IMBALANCE|UNBALANCE|偏冠|不平衡/.test(r)) {
+        return { role: "crown", label: "Crown" };
+      }
       return { role: "other", label: raw };
     }
     function parsePhotoName(filename) {
@@ -700,6 +729,23 @@
     function slotPhoto(slot) { return photoById(slot.photoId); }
     function isCrownPhoto(photo) { return !!(photo && photo.role === "crown"); }
     function slotIsCrown(slot) { return isCrownPhoto(slotPhoto(slot)); }
+    function isPairRole(role) { return role === "whole" || role === "crown"; }
+    function isOptionalRole(role) {
+      return role === "taper" || role === "imbalance" || role === "trunk" || role === "tag";
+    }
+    function isLibraryRole(role) { return isPairRole(role) || isOptionalRole(role); }
+    function isComparePhoto(photo) { return !!(photo && state.compareIds.indexOf(photo.id) >= 0); }
+    function slotIsDrawable(slot) { return !!(slot && !slot.preview && isComparePhoto(slotPhoto(slot))); }
+    function roleSortKey(p) {
+      const order = { whole: 0, crown: 1, tag: 2, trunk: 3, taper: 4, imbalance: 5 };
+      return Object.prototype.hasOwnProperty.call(order, p.role) ? order[p.role] : 20;
+    }
+    function comparePhotosByRole(a, b) {
+      return roleSortKey(a) - roleSortKey(b) || String(a.name).localeCompare(String(b.name), "en", { numeric: true });
+    }
+    function firstDrawablePhoto() {
+      return comparePhotos().find((p) => p && p.role === "crown") || comparePhotos()[0] || null;
+    }
     function groupList() {
       const map = new Map();
       for (const p of library) {
@@ -707,6 +753,7 @@
         if (!map.has(key)) map.set(key, { key, treeId: p.treeId, treeNum: p.treeNum, treeLetter: p.treeLetter, photos: [] });
         map.get(key).photos.push(p);
       }
+      for (const g of map.values()) g.photos.sort(comparePhotosByRole);
       return [...map.values()].sort((a, b) => {
         if (a.key === "__none__") return 1;
         if (b.key === "__none__") return -1;
@@ -724,22 +771,7 @@
       const photos = group.photos;
       const wholes = photos.filter((p) => p.role === "whole");
       const crowns = photos.filter((p) => p.role === "crown");
-      const unknown = photos.filter((p) => p.role === "unknown");
-      let left = wholes[0] || null;
-      let right = crowns[0] || null;
-      const unused = () => photos.filter((p) => p !== left && p !== right);
-      if (!left && !right) {
-        const pool = unknown.length ? unknown : photos;
-        if (pool.length >= 2) { left = pool[0]; right = pool[1]; }
-        else if (pool.length === 1) left = pool[0];
-      } else if (left && !right) {
-        const u = unused().find((p) => p.role === "unknown");
-        if (u) right = u;
-      } else if (!left && right) {
-        const u = unused().find((p) => p.role === "unknown") || unused().find((p) => p.role === "whole");
-        if (u) left = u;
-      }
-      return { left, right };
+      return { left: wholes[0] || null, right: crowns[0] || null };
     }
     function groupComplete(group) {
       const s = pickAutoSides(group);
@@ -774,8 +806,8 @@
     }
     function arrowHost() {
       let p = photoById(state.arrowPhotoId);
-      if (!p || p.role !== "crown" || state.compareIds.indexOf(p.id) < 0) {
-        p = comparePhotos().find((x) => x.role === "crown") || null;
+      if (!p || state.compareIds.indexOf(p.id) < 0) {
+        p = firstDrawablePhoto();
         state.arrowPhotoId = p ? p.id : null;
       }
       return ensureArrowFields(p);
@@ -843,7 +875,6 @@
       ar.y2 = ar.y1 + (dy / cur) * n;
     }
     function editedPhotos() { return library.filter((p) => p.arrows && p.arrows.length); }
-    function isPairRole(role) { return role === "whole" || role === "crown"; }
     function arrowRev(p) {
       return JSON.stringify((p.arrows || []).map((a) => [a.id, a.x1, a.y1, a.x2, a.y2, a.size, a.color]));
     }
@@ -861,7 +892,7 @@
       const btn = $("btnExportThis");
       if (btn) {
         btn.disabled = !host;
-        btn.title = host ? ("只匯出這張「" + host.name + "」") : "請先喺樹冠相片加箭咀";
+        btn.title = host ? ("只匯出這張「" + host.name + "」") : "請先喺對比相片加箭咀";
       }
       for (const slot of slotList) {
         const b = $("btnExportPane" + slot.index);
@@ -876,7 +907,7 @@
     async function exportThisPhoto(photo) {
       photo = photo || photoForExportThis();
       if (!photo) {
-        setStatus("請先喺樹冠相片加箭咀，先可以匯出這張。");
+        setStatus("請先喺對比相片加箭咀，先可以匯出這張。");
         return { ok: false, empty: true };
       }
       if (!photo.arrows || !photo.arrows.length) {
@@ -889,7 +920,7 @@
       const unsaved = unsavedEditedPhotos();
       if (!unsaved.length) {
         if (editedPhotos().length) setStatus("沒有尚未匯出嘅已改相片（早前已匯出）。要再存某張，請撳該張相嘅「匯出這張」。");
-        else setStatus("尚未喺樹冠相片加箭咀，沒有已改相片可匯出。");
+        else setStatus("尚未喺對比相片加箭咀，沒有已改相片可匯出。");
         return Promise.resolve({ ok: false, empty: true });
       }
       return exportEdited(unsaved, { batch: true });
@@ -1030,7 +1061,7 @@
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(slot.src, slot.panX, slot.panY, slot.w * slot.scale, slot.h * slot.scale);
       const photo = slotPhoto(slot);
-      if (isCrownPhoto(photo) && photo.arrows && photo.arrows.length) {
+      if (photo && photo.arrows && photo.arrows.length) {
         const xf = xfOf(slot);
         for (const ar of photo.arrows) drawArrow(ctx, ar, xf);
         if (!slot.preview && state.arrowPhotoId === photo.id) {
@@ -1140,6 +1171,10 @@
       }
       if (photo.role === "whole") return "整棵樹 <small>Whole view</small>";
       if (photo.role === "crown") return "樹冠 <small>Crown</small>";
+      if (photo.role === "taper") return "尖削不良 <small>Poor taper</small>";
+      if (photo.role === "imbalance") return "樹冠不平衡 <small>Imbalanced crown</small>";
+      if (photo.role === "trunk") return "樹幹基部 <small>Trunk base</small>";
+      if (photo.role === "tag") return "標籤 <small>Tag</small>";
       const label = photo.roleLabel || (photo.role === "unknown" ? "未標角度" : "相片");
       return label.replace(/</g, "") + (photo.treeId ? " <small>" + photo.treeId.replace(/</g, "") + "</small>" : "");
     }
@@ -1175,7 +1210,7 @@
         state.selectedId = null;
       }
       if (!state.arrowPhotoId) {
-        const c = comparePhotos().find((p) => p.role === "crown");
+        const c = firstDrawablePhoto();
         state.arrowPhotoId = c ? c.id : null;
       }
     }
@@ -1334,7 +1369,7 @@
         return;
       }
       if (photo.treeId) state.groupKey = photo.treeId;
-      if (photo.role === "crown" && !state.arrowPhotoId) state.arrowPhotoId = photo.id;
+      state.arrowPhotoId = photo.id;
       state.mode = "same";
       closePreview({ silent: true });
       setCompareIds(state.compareIds.concat([photo.id]));
@@ -1361,8 +1396,8 @@
         return;
       }
       if (g && g.key && g.key !== "__none__") state.groupKey = g.key;
-      const crown = pair.find((p) => p.role === "crown") || fresh.find((p) => p.role === "crown");
-      if (crown && !state.arrowPhotoId) state.arrowPhotoId = crown.id;
+      const host = pair.find((p) => p.role === "crown") || fresh.find((p) => p.role === "crown") || fresh[0];
+      if (host && !state.arrowPhotoId) state.arrowPhotoId = host.id;
       state.mode = "same";
       closePreview({ silent: true });
       setCompareIds(state.compareIds.concat(fresh.map((p) => p.id)));
@@ -1394,7 +1429,7 @@
         return;
       }
       if (photo.treeId) state.groupKey = photo.treeId;
-      if (photo.role === "crown" && !state.arrowPhotoId) state.arrowPhotoId = photo.id;
+      state.arrowPhotoId = photo.id;
       state.mode = "same";
       setCompareIds(state.compareIds.concat([photo.id]));
       const n = state.compareIds.length;
@@ -1408,17 +1443,23 @@
       if (p) toggleComparePhoto(p);
     }
     function armAddArrowForCrown() {
-      const crown = comparePhotos().find((p) => p && p.role === "crown");
-      if (!crown) {
+      const host = firstDrawablePhoto();
+      if (!host) {
         state.addMode = false;
         syncAnnUI();
         return false;
       }
-      state.arrowPhotoId = crown.id;
+      state.arrowPhotoId = host.id;
       state.addMode = true;
       state.selectedId = null;
       syncAnnUI();
       return true;
+    }
+    function addArrowPlaceLabel() {
+      const host = arrowHost() || firstDrawablePhoto();
+      if (!host) return "對比相片";
+      if (host.role === "crown") return "樹冠相";
+      return "「" + (roleText(host) || "對比相片") + "」";
     }
     function applyGroup(group, opts) {
       closePreview({ silent: true });
@@ -1432,9 +1473,9 @@
       if (sides.left) ids.push(sides.left.id);
       if (sides.right) ids.push(sides.right.id);
       state.selectedId = null;
-      const crown = (sides.right && sides.right.role === "crown") ? sides.right
-        : ((sides.left && sides.left.role === "crown") ? sides.left : null);
-      state.arrowPhotoId = crown ? crown.id : null;
+      const host = (sides.right && sides.right.role === "crown") ? sides.right
+        : ((sides.left && sides.left.role === "crown") ? sides.left : (sides.left || sides.right || null));
+      state.arrowPhotoId = host ? host.id : null;
       setCompareIds(ids);
     }
     function applyNearbyFrom(group) {
@@ -1458,7 +1499,7 @@
         for (const p of b.photos) push(p);
       }
       state.selectedId = null;
-      const host = ids.map(photoById).find((p) => p && p.role === "crown");
+      const host = ids.map(photoById).find((p) => p && p.role === "crown") || ids.map(photoById).find(Boolean);
       state.arrowPhotoId = host ? host.id : null;
       setCompareIds(ids);
     }
@@ -1492,7 +1533,7 @@
         return;
       }
       if (photo.treeId) state.groupKey = photo.treeId;
-      if (photo.role === "crown") state.arrowPhotoId = photo.id;
+      state.arrowPhotoId = photo.id;
       state.mode = "same";
       state.selectedId = null;
       setCompareIds(ids);
@@ -1519,7 +1560,7 @@
       if (dir > 0) {
         const title = to.key === "__none__" ? "未識別" : (to.treeId || to.key);
         if (armAddArrowForCrown()) {
-          setStatus("已前往「" + title + "」。已進入加箭咀模式，可直接喺樹冠相拖曳畫出箭咀。");
+          setStatus("已前往「" + title + "」。已進入加箭咀模式，可直接喺" + addArrowPlaceLabel() + "拖曳畫出箭咀。");
         }
       }
     }
@@ -1739,7 +1780,7 @@
       let skipped = 0;
       for (const file of files) {
         const parsed = parsePhotoName(file.name || "相片");
-        if (filterPair && !isPairRole(parsed.role)) {
+        if (filterPair && !isLibraryRole(parsed.role)) {
           held.push({
             id: "h" + (heldSeq++),
             file,
@@ -1782,10 +1823,16 @@
     }
     function loadSummary(kept, skipped) {
       if (!kept && skipped) {
-        return "呢批相沒有可識別嘅 Whole view 或 Crown（已略過 " + skipped + " 張）。可喺左邊「略過嘅相片」加入所需嘅相。";
+        return "呢批相沒有可識別嘅 Whole view／Crown，亦沒有可揀選嘅 Poor taper、Imbalanced crown、Trunk base 或 Tag（已略過 " + skipped + " 張）。可喺左邊「略過嘅相片」加入所需嘅相。";
       }
-      let msg = "已抽出 " + kept + " 張 Whole view／Crown";
-      if (skipped) msg += "，略過 " + skipped + " 張（Tag、基部、未識別等）。可喺左邊「略過嘅相片」加入。";
+      const optional = library.filter((p) => isOptionalRole(p.role)).length;
+      const auto = library.filter((p) => isPairRole(p.role)).length;
+      let msg = "已載入 " + kept + " 張";
+      if (auto) msg += "（自動對比 Whole view／Crown";
+      else msg += "（呢批沒有 Whole view／Crown，未自動放入對比";
+      if (optional) msg += "；Poor taper、Imbalanced crown、Trunk base、Tag 已列入同一樹號，可揀選加入，唔會自動放入對比";
+      msg += "）";
+      if (skipped) msg += "。略過 " + skipped + " 張未識別檔名，可喺左邊「略過嘅相片」加入。";
       else msg += "。";
       const e = editedPhotos().length;
       const c = state.compareIds.length;
@@ -1829,7 +1876,7 @@
       const head = document.createElement("div");
       head.className = "held-head";
       const lab = document.createElement("span");
-      lab.textContent = "略過嘅相片 " + held.length + " 張（非 Whole view／Crown）";
+      lab.textContent = "略過嘅相片 " + held.length + " 張（未識別檔名）";
       const tog = document.createElement("button");
       tog.type = "button";
       tog.className = "small";
@@ -1893,9 +1940,9 @@
         applyGroup(next);
         let msg = "已完成「" + title + "」。已前往下一組「" + (next.treeId || next.key) + "」。";
         if (armAddArrowForCrown()) {
-          msg += "可直接喺樹冠相拖曳加箭咀。";
+          msg += "可直接喺" + addArrowPlaceLabel() + "拖曳加箭咀。";
         } else {
-          msg += "呢組對比中未有樹冠相，所以未打開加箭咀。";
+          msg += "呢組對比中未有可加箭咀嘅相片，所以未打開加箭咀。";
         }
         msg += "完成呢組不會匯出；可以隨時撳「匯出這張」輸出單張，或撳「匯出」一次過輸出尚未匯出嘅已改相片。";
         setStatus(msg);
@@ -1906,7 +1953,7 @@
       state.addMode = false;
       syncAnnUI();
       if (unsaved.length) {
-        const ok = window.confirm("全部組已經完成。要而家一次過匯出 " + unsaved.length + " 張已改樹冠相片嗎？（亦可稍後撳「匯出」一次過，或喺單張相撳「匯出這張」。）");
+        const ok = window.confirm("全部組已經完成。要而家一次過匯出 " + unsaved.length + " 張已改相片嗎？（亦可稍後撳「匯出」一次過，或喺單張相撳「匯出這張」。）");
         if (ok) {
           const exported = await exportEdited(unsaved, { fromComplete: true });
           if (exported && exported.ok) {
@@ -1978,13 +2025,13 @@
         slot.stage.classList.add("panning");
         return;
       }
-      if (slotIsCrown(slot)) setArrowHostFromSlot(slot);
-      if (maybeDoubleTap(slot, x, y, ev) && !(state.addMode && slotIsCrown(slot))) {
+      if (slotIsDrawable(slot)) setArrowHostFromSlot(slot);
+      if (maybeDoubleTap(slot, x, y, ev) && !(state.addMode && slotIsDrawable(slot))) {
         toggleZoomAt(slot, x, y);
         slot.drag = { type: "ignore" };
         return;
       }
-      if (slotIsCrown(slot)) {
+      if (slotIsDrawable(slot)) {
         const h = hitHandle(slot, x, y);
         if (h) {
           pushUndo();
@@ -2018,7 +2065,7 @@
     }
     function setArrowHostFromSlot(slot) {
       const p = slotPhoto(slot);
-      if (isCrownPhoto(p)) {
+      if (isComparePhoto(p)) {
         if (state.arrowPhotoId !== p.id) {
           state.arrowPhotoId = p.id;
           state.selectedId = null;
@@ -2039,7 +2086,7 @@
     }
     function hitHandle(slot, px, py) {
       const sh = selectedArrow();
-      if (!sh || !slotIsCrown(slot) || slotPhoto(slot).id !== state.arrowPhotoId) return null;
+      if (!sh || !slotIsDrawable(slot) || slotPhoto(slot).id !== state.arrowPhotoId) return null;
       for (const h of arrowHandles(sh)) {
         const [x, y] = imgToView(slot, h.x, h.y);
         if (Math.abs(px - x) <= HANDLE_HIT && Math.abs(py - y) <= HANDLE_HIT) return { shape: sh, handle: h.name };
@@ -2047,7 +2094,7 @@
       return null;
     }
     function hitArrowAt(slot, px, py) {
-      if (!slotIsCrown(slot)) return null;
+      if (!slotIsDrawable(slot)) return null;
       const photo = slotPhoto(slot);
       const list = photo && photo.arrows ? photo.arrows : [];
       const [ix, iy] = viewToImg(slot, px, py);
@@ -2075,7 +2122,7 @@
       return { id: "a" + (p.seq++), x1, y1, x2, y2, size: state.size, color: state.color };
     }
     function placeDefaultArrow() {
-      const slot = slotOfHost() || slotList.find(slotIsCrown);
+      const slot = slotOfHost() || slotList.find(slotIsDrawable);
       if (!slot || !slot.src || !arrowHost()) return;
       const [ix, iy] = viewToImg(slot, slot.view.clientWidth / 2, slot.view.clientHeight / 2);
       const len = Math.min(Math.max(slot.w, slot.h) * 0.18, 280);
@@ -2090,7 +2137,7 @@
     }
     function syncAnnUI() {
       $("btnAddArrow").classList.toggle("tool-on", state.addMode);
-      for (const s of slotList) s.stage.classList.toggle("add-mode", state.addMode && slotIsCrown(s));
+      for (const s of slotList) s.stage.classList.toggle("add-mode", state.addMode && slotIsDrawable(s));
       const sel = selectedArrow();
       const hostSlot = slotOfHost();
       $("btnDelArrow").disabled = !sel;
@@ -2401,7 +2448,7 @@
     async function exportEdited(list, opts) {
       list = (list && list.length) ? list : editedPhotos();
       if (!list.length) {
-        if (!(opts && opts.fromComplete)) setStatus("尚未喺樹冠相片加箭咀，沒有已改相片可匯出。");
+        if (!(opts && opts.fromComplete)) setStatus("尚未喺對比相片加箭咀，沒有已改相片可匯出。");
         return { ok: false, empty: true };
       }
       let pickCancelled = false;
@@ -2656,11 +2703,11 @@
       });
       $("btnAddArrow").addEventListener("click", () => {
         if (!arrowHost() || !slotOfHost() || !slotOfHost().src) {
-          setStatus("請先喺對比之中選一張樹冠（Crown）相片，先至可以加箭咀。");
+          setStatus("請先加入一張相片到對比，先至可以加箭咀。");
           return;
         }
         state.addMode = !state.addMode;
-        if (state.addMode) setStatus("加箭咀模式：喺樹冠相片拖曳畫出箭咀。");
+        if (state.addMode) setStatus("加箭咀模式：喺" + addArrowPlaceLabel() + "拖曳畫出箭咀。");
         syncAnnUI();
       });
       $("btnPlaceArrow").addEventListener("click", () => { placeDefaultArrow(); setMoreOpen(false); });
@@ -2679,7 +2726,7 @@
       $("btnClearArrows").addEventListener("click", () => {
         const host = arrowHost();
         if (!host || !host.arrows.length) return;
-        if (!window.confirm("清除呢張樹冠相片上全部箭咀？")) return;
+        if (!window.confirm("清除呢張相片上全部箭咀？")) return;
         withUndo(() => { host.arrows = []; state.selectedId = null; });
         setStatus("已清除呢張相嘅箭咀。");
       });

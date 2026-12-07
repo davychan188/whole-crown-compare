@@ -354,7 +354,7 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.8.0">版本 1.8.0</span>
+      <span class="ver" id="appVersion" title="版本 1.8.1">版本 1.8.1</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
@@ -468,7 +468,7 @@
           <div class="hint" id="hint1">
             <div>
               <strong>載入樹冠相片</strong>
-              一次載入會自動配對 Whole view 同 Crown。Poor taper、Imbalanced crown、Trunk base、Tag 會列在同一樹號，可揀選加入，唔會自動放入對比。可喺對比相片加箭咀；匯出只會輸出已加箭咀嘅原相。
+              一次載入會自動配對 Whole view 同 Crown。Poor taper、Imbalanced crown 會列在同一樹號，可揀選加入，唔會自動放入對比。Tag、Trunk base 會略過。可喺對比相片加箭咀；匯出只會輸出已加箭咀嘅原相。
             </div>
           </div>
         </div>
@@ -549,7 +549,7 @@
     </div>
   <script>
   (function () {
-    const VERSION = "1.8.0";
+    const VERSION = "1.8.1";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -731,7 +731,7 @@
     function slotIsCrown(slot) { return isCrownPhoto(slotPhoto(slot)); }
     function isPairRole(role) { return role === "whole" || role === "crown"; }
     function isOptionalRole(role) {
-      return role === "taper" || role === "imbalance" || role === "trunk" || role === "tag";
+      return role === "taper" || role === "imbalance";
     }
     function isLibraryRole(role) { return isPairRole(role) || isOptionalRole(role); }
     function isComparePhoto(photo) { return !!(photo && state.compareIds.indexOf(photo.id) >= 0); }
@@ -1823,16 +1823,16 @@
     }
     function loadSummary(kept, skipped) {
       if (!kept && skipped) {
-        return "呢批相沒有可識別嘅 Whole view／Crown，亦沒有可揀選嘅 Poor taper、Imbalanced crown、Trunk base 或 Tag（已略過 " + skipped + " 張）。可喺左邊「略過嘅相片」加入所需嘅相。";
+        return "呢批相沒有可識別嘅 Whole view／Crown，亦沒有可揀選嘅 Poor taper 或 Imbalanced crown（已略過 " + skipped + " 張）。可喺左邊「略過嘅相片」加入所需嘅相。";
       }
       const optional = library.filter((p) => isOptionalRole(p.role)).length;
       const auto = library.filter((p) => isPairRole(p.role)).length;
       let msg = "已載入 " + kept + " 張";
       if (auto) msg += "（自動對比 Whole view／Crown";
       else msg += "（呢批沒有 Whole view／Crown，未自動放入對比";
-      if (optional) msg += "；Poor taper、Imbalanced crown、Trunk base、Tag 已列入同一樹號，可揀選加入，唔會自動放入對比";
+      if (optional) msg += "；Poor taper、Imbalanced crown 已列入同一樹號，可揀選加入，唔會自動放入對比";
       msg += "）";
-      if (skipped) msg += "。略過 " + skipped + " 張未識別檔名，可喺左邊「略過嘅相片」加入。";
+      if (skipped) msg += "。略過 " + skipped + " 張（Tag、Trunk base、未識別檔名等），可喺左邊「略過嘅相片」加入。";
       else msg += "。";
       const e = editedPhotos().length;
       const c = state.compareIds.length;
@@ -1876,7 +1876,7 @@
       const head = document.createElement("div");
       head.className = "held-head";
       const lab = document.createElement("span");
-      lab.textContent = "略過嘅相片 " + held.length + " 張（未識別檔名）";
+      lab.textContent = "略過嘅相片 " + held.length + " 張（Tag、Trunk base、未識別等）";
       const tog = document.createElement("button");
       tog.type = "button";
       tog.className = "small";

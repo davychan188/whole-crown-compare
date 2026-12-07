@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="整棵樹與樹冠" />
-  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。左邊列表選中只係預覽，要撳加入先放入對比。選取箭咀可直接調大細同長度。匯出已改相片可揀資料夾直接存入。" />
+  <meta name="description" content="精簡工具列，兩張對比相各佔一半畫面。載入後喺左邊撳兩張相片開始對比。選取箭咀可直接調大細同長度。匯出已改相片可揀資料夾直接存入。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff8c00'/%3E%3Crect x='8' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Crect x='36' y='14' width='20' height='36' rx='3' fill='%231a1106'/%3E%3Cpath d='M40 40 L52 24' stroke='%23ff8c00' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 24 L45 26 L50 32 Z' fill='%23ff8c00'/%3E%3C/svg%3E" />
   <title>整棵樹與樹冠</title>
   <style>
@@ -391,7 +391,7 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.9.0">版本 1.9.0</span>
+      <span class="ver" id="appVersion" title="版本 1.10.0">版本 1.10.0</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
@@ -411,7 +411,7 @@
         <div class="sidebar-inner">
           <div class="rail-head">
             <div class="rail-title-row">
-              <div class="rail-title">樹編號 <small>選中只係預覽，加入後先對比，最多 3 張</small></div>
+              <div class="rail-title">樹編號 <small>選中只係預覽，加入後先對比，最多 2 張</small></div>
               <button type="button" class="icon small btn-rail" id="btnCloseRail" title="收起列表" aria-label="收起列表">×</button>
             </div>
             <div class="rail-nav">
@@ -429,7 +429,7 @@
           <div class="pair-pick" id="pairPick" hidden>
             <div class="pair-pick-head">
               <div class="pair-pick-title">這組選兩張對比</div>
-              <div class="pair-pick-hint" id="pairPickHint">預設已放 Whole view 同 Crown。直接撳兩張即可換對。</div>
+              <div class="pair-pick-hint" id="pairPickHint">請直接撳兩張相片開始對比。</div>
             </div>
             <div class="pair-pick-row" id="pairPickRow"></div>
           </div>
@@ -487,7 +487,7 @@
           <div class="hint" id="hint0">
             <div>
               <strong>載入整棵樹相片</strong>
-              撳「一次載入多張」或把一堆相拖入頁面，亦可單獨「開啟 Whole view」。<br />可用雙指開合、按鈕或滾輪放大，放大後可拖移。拖分隔線可調欄寬。
+              撳「一次載入多張」或把一堆相拖入頁面，亦可單獨「開啟 Whole view」。載入後唔會自動放入對比，請喺左邊「這組選兩張對比」撳兩張開始。<br />可用雙指開合、按鈕或滾輪放大，放大後可拖移。拖分隔線可調欄寬。
             </div>
           </div>
         </div>
@@ -512,7 +512,7 @@
           <div class="hint" id="hint1">
             <div>
               <strong>載入樹冠相片</strong>
-              一次載入會自動配對 Whole view 同 Crown。Poor taper、Imbalanced crown 會列在同一樹號，可揀選加入，唔會自動放入對比。Tag、Trunk base 會略過。可喺對比相片加箭咀；匯出只會輸出已加箭咀嘅原相。
+              一次載入會把同一樹號嘅相片列入左邊（除 Tag、Trunk base、On slope）。唔會自動放入對比，請喺「這組選兩張對比」撳兩張開始。可喺對比相片加箭咀；匯出只會輸出已加箭咀嘅原相。
             </div>
           </div>
         </div>
@@ -537,7 +537,7 @@
           <div class="hint" id="hint2">
             <div>
               <strong>加入第三張對比</strong>
-              喺左邊列表揀相預覽，再撳「加入這張」或「加入這對」。最多同時對比 3 張。
+              喺左邊列表揀相預覽，再撳「加入這張」或「加入這對」。最多同時對比 2 張。
             </div>
           </div>
         </div>
@@ -593,12 +593,12 @@
     </div>
   <script>
   (function () {
-    const VERSION = "1.9.0";
+    const VERSION = "1.10.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
     const MAX_UNDO = 60;
-    const MAX_COMPARE = 3;
+    const MAX_COMPARE = 2;
     const RAIL_MIN = 168;
     const RAIL_MAX = 400;
     const RAIL_DEFAULT = 176;
@@ -705,6 +705,12 @@
         r === "標籤" || r === "樹牌" || r === "吊牌" ||
         /(^|\s)(TAG|標籤|樹牌|吊牌)(\s|$)/.test(r)
       ) return { role: "tag", label: "Tag" };
+      if (
+        r === "ON SLOPE" || glued === "ONSLOPE" ||
+        r === "ON THE SLOPE" || glued === "ONTHESLOPE" ||
+        r === "斜坡" || r === "在斜坡" || r === "斜坡上" || r === "於斜坡" || r === "在斜坡上" ||
+        /ON\s*(THE\s*)?SLOPE/.test(r) || /(^|\s)(在斜坡上?|於斜坡|斜坡上|斜坡)(\s|$)/.test(r)
+      ) return { role: "slope", label: "On slope" };
       if (/WILTED\s*CROWN|WILTEDCROWN|枯萎樹冠|凋萎樹冠/.test(r) || glued === "WILTEDCROWN") {
         return { role: "other", label: raw || "Wilted crown" };
       }
@@ -779,10 +785,15 @@
     function isOptionalRole(role) {
       return role === "taper" || role === "imbalance";
     }
-    function isLibraryRole(role) { return isPairRole(role) || isOptionalRole(role); }
+    function isSkippedRole(role) {
+      return role === "tag" || role === "trunk" || role === "slope";
+    }
+    function isImportable(parsed) {
+      return !!(parsed && parsed.treeId && !isSkippedRole(parsed.role));
+    }
     function eligiblePhotosOf(group) {
       if (!group) return [];
-      return group.photos.filter((p) => isLibraryRole(p.role)).slice().sort(comparePhotosByRole);
+      return group.photos.slice().sort(comparePhotosByRole);
     }
     function isComparePhoto(photo) { return !!(photo && state.compareIds.indexOf(photo.id) >= 0); }
     function slotIsDrawable(slot) { return !!(slot && !slot.preview && isComparePhoto(slotPhoto(slot))); }
@@ -824,8 +835,7 @@
       return { left: wholes[0] || null, right: crowns[0] || null };
     }
     function groupComplete(group) {
-      const s = pickAutoSides(group);
-      return !!(s.left && s.right);
+      return eligiblePhotosOf(group).length >= 2;
     }
     function suggestNearby(group, missing) {
       if (!group || group.treeNum == null) return null;
@@ -1415,7 +1425,7 @@
         return;
       }
       if (state.compareIds.length >= MAX_COMPARE) {
-        setStatus("最多同時對比 3 張相片。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入。");
+        setStatus("最多同時對比 2 張相片。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入。");
         return;
       }
       if (photo.treeId) state.groupKey = photo.treeId;
@@ -1425,8 +1435,8 @@
       setCompareIds(state.compareIds.concat([photo.id]));
       const n = state.compareIds.length;
       setStatus(n >= 3
-        ? "已加入對比（而家 3 張，已到上限）。要換另一張，請先撳相片欄右上角 ×。"
-        : "已加入對比（而家 " + n + " 張）。最多同時 3 張。");
+        ? "已加入對比（而家 2 張，已到上限）。要換另一張，請先撳相片欄右上角 ×。"
+        : "已加入對比（而家 " + n + " 張）。最多同時 2 張。");
     }
     function addPreviewedPair() {
       if (!state.preview.open || state.preview.kind !== "tree") return;
@@ -1442,7 +1452,7 @@
         return;
       }
       if (state.compareIds.length + fresh.length > MAX_COMPARE) {
-        setStatus("加入呢對會超過 3 張。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入；或者改撳「加入這張」只加入而家預覽嗰張。");
+        setStatus("加入呢對會超過 2 張。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入；或者改撳「加入這張」只加入而家預覽嗰張。");
         return;
       }
       if (g && g.key && g.key !== "__none__") state.groupKey = g.key;
@@ -1451,7 +1461,7 @@
       state.mode = "same";
       closePreview({ silent: true });
       setCompareIds(state.compareIds.concat(fresh.map((p) => p.id)));
-      setStatus("已加入呢對進入對比（而家 " + state.compareIds.length + " 張）。最多同時 3 張。");
+      setStatus("已加入呢對進入對比（而家 " + state.compareIds.length + " 張）。最多同時 2 張。");
     }
     function setCompareIds(ids, opts) {
       const uniq = [];
@@ -1475,7 +1485,7 @@
         return;
       }
       if (state.compareIds.length >= MAX_COMPARE) {
-        setStatus("最多同時對比 3 張相片。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入。");
+        setStatus("最多同時對比 2 張相片。請先關閉預覽，再喺對比欄撳右上角 × 移走其中一張，然後再加入。");
         return;
       }
       if (photo.treeId) state.groupKey = photo.treeId;
@@ -1484,8 +1494,8 @@
       setCompareIds(state.compareIds.concat([photo.id]));
       const n = state.compareIds.length;
       setStatus(n >= 3
-        ? "而家對比 3 張相片（已到上限）。要換另一張，請先取消其中一張。"
-        : "已加入對比（而家 " + n + " 張）。最多同時 3 張。");
+        ? "而家對比 2 張相片（已到上限）。要換另一張，請先取消其中一張。"
+        : "已加入對比（而家 " + n + " 張）。最多同時 2 張。");
     }
     function removeCompareAt(index) {
       if (index < 0 || index >= state.compareIds.length) return;
@@ -1520,15 +1530,10 @@
       state.mode = (opts && opts.mode) || "same";
       if (state.mode === "near") { applyNearbyFrom(group); return; }
       state.groupKey = group.key;
-      const sides = pickAutoSides(group);
-      const ids = [];
-      if (sides.left) ids.push(sides.left.id);
-      if (sides.right) ids.push(sides.right.id);
       state.selectedId = null;
-      const host = (sides.right && sides.right.role === "crown") ? sides.right
-        : ((sides.left && sides.left.role === "crown") ? sides.left : (sides.left || sides.right || null));
-      state.arrowPhotoId = host ? host.id : null;
-      setCompareIds(ids);
+      state.arrowPhotoId = null;
+      setCompareIds([]);
+      if (!(opts && opts.skipOffer)) offerPairPick();
     }
     function applyNearbyFrom(group) {
       closePreview({ silent: true });
@@ -1581,7 +1586,7 @@
       if (index < ids.length) ids[index] = photo.id;
       else if (ids.length < MAX_COMPARE) ids.push(photo.id);
       else {
-        setStatus("最多同時對比 3 張相片。請先取消其中一張。");
+        setStatus("最多同時對比 2 張相片。請先取消其中一張。");
         return;
       }
       if (photo.treeId) state.groupKey = photo.treeId;
@@ -1611,13 +1616,11 @@
       else applyGroup(to);
       if (dir > 0) {
         const title = to.key === "__none__" ? "未識別" : (to.treeId || to.key);
-        offerPairPick();
         let msg = "已前往「" + title + "」。";
-        if (armAddArrowForCrown()) {
-          msg += "已進入加箭咀模式，可直接喺" + addArrowPlaceLabel() + "拖曳畫出箭咀。";
-        }
         if (eligiblePhotosOf(to).length >= 2) {
-          msg += "若要改用呢組其他兩張，可喺左邊「這組選兩張對比」直接撳兩張。";
+          msg += "請喺左邊「這組選兩張對比」撳兩張開始對比。";
+        } else {
+          msg += "呢組不足兩張可對比相。";
         }
         setStatus(msg);
       }
@@ -1709,7 +1712,7 @@
           if (same.length >= 2) {
             hint.textContent = "而家係「" + (roleText(same[0]) || same[0].name) + "」同「" + (roleText(same[1]) || same[1].name) + "」。要換就直接撳兩張。";
           } else {
-            hint.textContent = "直接撳兩張，即時作為呢組對比。";
+            hint.textContent = "請直接撳兩張相片開始對比。";
           }
         }
       }
@@ -1858,7 +1861,7 @@
         else now = "對比 " + photos.length + " 張";
         $("navNow").innerHTML = now + "<small>" + bits.join("　·　") + "</small>";
       } else {
-        $("navNow").textContent = g ? (g.key === "__none__" ? "未識別檔名" : g.treeId) : "尚未選編號";
+        $("navNow").textContent = g ? (g.key === "__none__" ? "未識別檔名" : ((g.treeId || g.key) + "　請選兩張對比")) : "尚未選編號";
       }
       if (state.preview.open) {
         const pp = photoById(state.preview.photoId);
@@ -1875,7 +1878,7 @@
       $("btnNext").disabled = groups.length < 2;
 
       const sug = $("suggest");
-      if (state.mode === "same" && g && g.key !== "__none__" && photos.length < 2) {
+      if (state.mode === "same" && g && g.key !== "__none__" && photos.length === 1) {
         const sides = pickAutoSides(g);
         const miss = !sides.left || !photos.some((p) => p.role === "whole") ? "left"
           : ((!sides.right || !photos.some((p) => p.role === "crown")) ? "right" : null);
@@ -1902,8 +1905,11 @@
       const n = library.length;
       const e = editedPhotos().length;
       const c = state.compareIds.length;
-      setStatus("相片只留在此裝置，唔會上傳。已載入 " + n + " 張，而家對比 " + c + " 張（最多 3 張）。" +
-        (e ? "　" + e + " 張已加箭咀，可匯出。" : "　尚未有已改相片。"));
+      let msg = "相片只留在此裝置，唔會上傳。已載入 " + n + " 張";
+      if (c) msg += "，而家對比 " + c + " 張（最多 2 張）。";
+      else msg += "。尚未選兩張對比，請喺左邊「這組選兩張對比」撳兩張開始。";
+      msg += e ? "　" + e + " 張已加箭咀，可匯出。" : "　尚未有已改相片。";
+      setStatus(msg);
     }
 
     function isImageFile(file) {
@@ -1956,7 +1962,7 @@
       let skipped = 0;
       for (const file of files) {
         const parsed = parsePhotoName(file.name || "相片");
-        if (filterPair && !isLibraryRole(parsed.role)) {
+        if (filterPair && !isImportable(parsed)) {
           held.push({
             id: "h" + (heldSeq++),
             file,
@@ -1999,16 +2005,10 @@
     }
     function loadSummary(kept, skipped) {
       if (!kept && skipped) {
-        return "呢批相沒有可識別嘅 Whole view／Crown，亦沒有可揀選嘅 Poor taper 或 Imbalanced crown（已略過 " + skipped + " 張）。可喺左邊「略過嘅相片」加入所需嘅相。";
+        return "呢批相沒有可列入列表嘅相片（已略過 " + skipped + " 張：Tag、Trunk base、On slope，或未識別樹號）。可喺左邊「略過嘅相片」加入所需嘅相。";
       }
-      const optional = library.filter((p) => isOptionalRole(p.role)).length;
-      const auto = library.filter((p) => isPairRole(p.role)).length;
-      let msg = "已載入 " + kept + " 張";
-      if (auto) msg += "（自動對比 Whole view／Crown";
-      else msg += "（呢批沒有 Whole view／Crown，未自動放入對比";
-      if (optional) msg += "；Poor taper、Imbalanced crown 已列入同一樹號，可揀選加入，唔會自動放入對比";
-      msg += "）";
-      if (skipped) msg += "。略過 " + skipped + " 張（Tag、Trunk base、未識別檔名等），可喺左邊「略過嘅相片」加入。";
+      let msg = "已載入 " + kept + " 張（已按樹號列入左邊列表，未自動放入對比）。請喺「這組選兩張對比」撳兩張開始對比";
+      if (skipped) msg += "。略過 " + skipped + " 張（Tag、Trunk base、On slope，或未識別樹號），可喺左邊「略過嘅相片」加入。";
       else msg += "。";
       const e = editedPhotos().length;
       const c = state.compareIds.length;
@@ -2025,7 +2025,8 @@
       }
       if (added && added.length) {
         state.groupKey = added[0].treeId || "__none__";
-        setCompareIds(added.slice(0, 2).map((p) => p.id), { silent: true });
+        setCompareIds([], { silent: true });
+        offerPairPick();
       }
     }
     async function includeHeld(hid) {
@@ -2052,7 +2053,7 @@
       const head = document.createElement("div");
       head.className = "held-head";
       const lab = document.createElement("span");
-      lab.textContent = "略過嘅相片 " + held.length + " 張（Tag、Trunk base、未識別等）";
+      lab.textContent = "略過嘅相片 " + held.length + " 張（Tag、Trunk base、On slope、未識別等）";
       const tog = document.createElement("button");
       tog.type = "button";
       tog.className = "small";
@@ -2103,7 +2104,7 @@
     async function completeCurrentSet() {
       const g = currentGroup();
       if (!g || g.key === "__none__") {
-        setStatus("請先選一組有樹編號嘅 Whole view／Crown。");
+        setStatus("請先選一組有樹編號嘅相片。");
         return;
       }
       const key = g.key;
@@ -2114,15 +2115,11 @@
       const edited = editedPhotos();
       if (next && next.key !== key) {
         applyGroup(next);
-        offerPairPick();
         let msg = "已完成「" + title + "」。已前往下一組「" + (next.treeId || next.key) + "」。";
-        if (armAddArrowForCrown()) {
-          msg += "可直接喺" + addArrowPlaceLabel() + "拖曳加箭咀。";
-        } else {
-          msg += "呢組對比中未有可加箭咀嘅相片，所以未打開加箭咀。";
-        }
         if (eligiblePhotosOf(next).length >= 2) {
-          msg += "若要改用呢組其他兩張，可喺左邊「這組選兩張對比」直接撳兩張。";
+          msg += "請喺左邊「這組選兩張對比」撳兩張開始對比。";
+        } else {
+          msg += "呢組不足兩張可對比相。";
         }
         msg += "完成呢組不會匯出；可以隨時撳「匯出這張」輸出單張，或撳「匯出」一次過輸出尚未匯出嘅已改相片。";
         setStatus(msg);

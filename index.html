@@ -180,6 +180,22 @@
     .pair-pick-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
     .pair-pick-title { font-weight: 800; font-size: 12px; line-height: 1.3; }
     .pair-pick-hint { font-size: 11px; color: var(--muted); line-height: 1.35; }
+    .preset-box {
+      flex: none; padding: 6px;
+      border-bottom: 1px solid var(--line);
+      background: #1b1d1f;
+    }
+    .preset-title { font-weight: 800; font-size: 12px; line-height: 1.3; margin-bottom: 4px; }
+    .preset-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .preset-fields label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 11px; min-width: 0; }
+    .preset-fields input {
+      width: 100%; min-width: 0; min-height: 40px;
+      font-size: 16px; padding: 6px 8px;
+      border-radius: 8px; border: 1px solid var(--line);
+      background: #141516; color: var(--text, #eee);
+    }
+    .preset-fields input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+    .preset-hint { font-size: 11px; color: var(--muted); line-height: 1.35; margin-top: 4px; }
     .pair-pick-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -391,7 +407,7 @@
   <div class="app no-lib" id="app">
     <div class="topbar">
       <div class="logo">整棵樹與樹冠</div>
-      <span class="ver" id="appVersion" title="版本 1.10.0">版本 1.10.0</span>
+      <span class="ver" id="appVersion" title="版本 1.11.0">版本 1.11.0</span>
       <button type="button" class="btn-rail" id="btnToggleRail" hidden title="打開或收起樹號列表">樹號</button>
       <button type="button" id="btnOpenMany" class="primary" title="一次載入多張">一次載入</button>
       <button type="button" id="btnFinish" class="finish" disabled>完成呢組</button>
@@ -425,6 +441,14 @@
               <button type="button" id="btnFinishRail" class="finish" disabled>完成呢組</button>
               <button type="button" id="btnUnfinishRail" hidden>取消完成</button>
             </div>
+          </div>
+          <div class="preset-box" id="presetBox">
+            <div class="preset-title">預設對比名稱</div>
+            <div class="preset-fields">
+              <label for="presetLeft">左邊<input type="text" id="presetLeft" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 Whole view" /></label>
+              <label for="presetRight">右邊<input type="text" id="presetRight" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 Crown" /></label>
+            </div>
+            <div class="preset-hint" id="presetHint">留空就每組自己撳兩張。兩個名稱都填，而呢組兩張都對得上，就會自動放入對比。</div>
           </div>
           <div class="pair-pick" id="pairPick" hidden>
             <div class="pair-pick-head">
@@ -593,7 +617,7 @@
     </div>
   <script>
   (function () {
-    const VERSION = "1.10.0";
+    const VERSION = "1.11.0";
     const $ = (id) => document.getElementById(id);
     const HANDLE_HIT = 22;
     const MIN_ARROW = 16;
@@ -1532,7 +1556,9 @@
       state.groupKey = group.key;
       state.selectedId = null;
       state.arrowPhotoId = null;
+      state.presetApplied = false;
       setCompareIds([]);
+      if (applyPresetPair(group)) return;
       if (!(opts && opts.skipOffer)) offerPairPick();
     }
     function applyNearbyFrom(group) {
@@ -1617,11 +1643,116 @@
       if (dir > 0) {
         const title = to.key === "__none__" ? "未識別" : (to.treeId || to.key);
         let msg = "已前往「" + title + "」。";
-        if (eligiblePhotosOf(to).length >= 2) {
-          msg += "請喺左邊「這組選兩張對比」撳兩張開始對比。";
+        if (state.presetApplied && state.compareIds.length >= 2) {
+          msg += "已按預設名稱自動放入 " + presetPairLabel() + " 對比。";
+          if (state.addMode) msg += "已進入加箭咀模式，可直接喺" + addArrowPlaceLabel() + "拖曳畫出箭咀。";
+        } else if (eligiblePhotosOf(to).length >= 2) {
+          msg += presetMissNote(to) + "請喺左邊「這組選兩張對比」撳兩張開始對比。";
         } else {
           msg += "呢組不足兩張可對比相。";
         }
+        setStatus(msg);
+      }
+    }
+    const PRESET_KEY_L = "wc-preset-left";
+    const PRESET_KEY_R = "wc-preset-right";
+    let presetNames = ["", ""];
+    function loadPresetNames() {
+      try {
+        presetNames = [localStorage.getItem(PRESET_KEY_L) || "", localStorage.getItem(PRESET_KEY_R) || ""];
+      } catch (e) { presetNames = ["", ""]; }
+    }
+    function savePresetNames() {
+      try {
+        localStorage.setItem(PRESET_KEY_L, presetNames[0]);
+        localStorage.setItem(PRESET_KEY_R, presetNames[1]);
+      } catch (e) {}
+    }
+    function syncPresetInputs() {
+      if ($("presetLeft")) $("presetLeft").value = presetNames[0];
+      if ($("presetRight")) $("presetRight").value = presetNames[1];
+    }
+    function normPresetKey(s) {
+      return String(s || "")
+        .replace(/\.(jpe?g|png|gif|webp|heic|heif|bmp|tif|tiff)$/i, "")
+        .replace(/\s*[\(（]\s*\d+\s*[\)）]\s*$/u, "")
+        .toLowerCase()
+        .replace(/[\s_\-\/]+/g, "")
+        .trim();
+    }
+    function photoPresetKeys(photo) {
+      const parsed = parsePhotoName(photo.name || "");
+      const stem = stripNameExt(photo.name || "");
+      const keys = [photo.roleLabel, roleText(photo), stem, parsed.rest, parsed.roleLabel];
+      return keys.map(normPresetKey).filter(Boolean);
+    }
+    function presetCandidates(photos, preset) {
+      const key = normPresetKey(preset);
+      if (!key) return [];
+      const exact = photos.filter((p) => photoPresetKeys(p).indexOf(key) >= 0);
+      if (exact.length) return exact;
+      if (key.length < 2) return [];
+      // Loose fallback: the preset is a prefix of the role/rest (e.g. "Wilted" → "Wilted crown").
+      // A short name such as "Crown" is never a prefix of "Imbalanced crown" / "Wilted crown".
+      return photos.filter((p) => {
+        const parsed = parsePhotoName(p.name || "");
+        return [p.roleLabel, roleText(p), parsed.rest].map(normPresetKey).some((c) => c && c !== key && c.indexOf(key) === 0);
+      });
+    }
+    function findPresetPair(group) {
+      const a = String(presetNames[0] || "").trim();
+      const b = String(presetNames[1] || "").trim();
+      if (!a || !b || !group || !group.key || group.key === "__none__") return null;
+      const photos = eligiblePhotosOf(group);
+      const ca = presetCandidates(photos, a);
+      const cb = presetCandidates(photos, b);
+      for (const left of ca) {
+        for (const right of cb) {
+          if (left.id !== right.id) return [left, right];
+        }
+      }
+      return null;
+    }
+    function applyPresetPair(group) {
+      const pair = findPresetPair(group);
+      state.presetApplied = false;
+      if (!pair) return false;
+      state.mode = "same";
+      state.pairPickPending = [];
+      state.pairPickOffer = false;
+      state.selectedId = null;
+      const host = pair.find((p) => p.role === "crown") || pair[1] || pair[0];
+      state.arrowPhotoId = host.id;
+      setCompareIds(pair.map((p) => p.id));
+      armAddArrowForCrown();
+      state.presetApplied = true;
+      renderPairPick();
+      return true;
+    }
+    function presetPairLabel() {
+      const ps = comparePhotos();
+      if (ps.length < 2) return "";
+      return "「" + (roleText(ps[0]) || ps[0].name) + "」同「" + (roleText(ps[1]) || ps[1].name) + "」";
+    }
+    function presetMissNote(group) {
+      const a = String(presetNames[0] || "").trim();
+      const b = String(presetNames[1] || "").trim();
+      if (!a && !b) return "";
+      if (!a || !b) return "預設對比名稱只填咗一個，所以未自動放入。";
+      return "呢組搵唔到兩個唔同、對得上預設名稱「" + a + "」同「" + b + "」嘅相片，所以未自動放入。";
+    }
+    function onPresetInput() {
+      presetNames = [String($("presetLeft").value || ""), String($("presetRight").value || "")];
+      savePresetNames();
+    }
+    function onPresetCommit() {
+      onPresetInput();
+      const g = currentGroup();
+      if (!g || state.mode === "near") return;
+      if (state.compareIds.length) return;
+      if (applyPresetPair(g)) {
+        let msg = "已按預設名稱自動放入 " + presetPairLabel() + " 對比。";
+        if (state.addMode) msg += "可直接喺" + addArrowPlaceLabel() + "拖曳畫出箭咀。";
         setStatus(msg);
       }
     }
@@ -2007,7 +2138,13 @@
       if (!kept && skipped) {
         return "呢批相沒有可列入列表嘅相片（已略過 " + skipped + " 張：Tag、Trunk base、On slope，或未識別樹號）。可喺左邊「略過嘅相片」加入所需嘅相。";
       }
-      let msg = "已載入 " + kept + " 張（已按樹號列入左邊列表，未自動放入對比）。請喺「這組選兩張對比」撳兩張開始對比";
+      let msg;
+      if (state.presetApplied && state.compareIds.length >= 2) {
+        msg = "已載入 " + kept + " 張（已按樹號列入左邊列表）。已按預設名稱自動放入 " + presetPairLabel() + " 對比";
+        if (state.addMode) msg += "，並已進入加箭咀模式";
+      } else {
+        msg = "已載入 " + kept + " 張（已按樹號列入左邊列表，未自動放入對比）。" + presetMissNote(currentGroup()) + "請喺「這組選兩張對比」撳兩張開始對比";
+      }
       if (skipped) msg += "。略過 " + skipped + " 張（Tag、Trunk base、On slope，或未識別樹號），可喺左邊「略過嘅相片」加入。";
       else msg += "。";
       const e = editedPhotos().length;
@@ -2116,8 +2253,11 @@
       if (next && next.key !== key) {
         applyGroup(next);
         let msg = "已完成「" + title + "」。已前往下一組「" + (next.treeId || next.key) + "」。";
-        if (eligiblePhotosOf(next).length >= 2) {
-          msg += "請喺左邊「這組選兩張對比」撳兩張開始對比。";
+        if (state.presetApplied && state.compareIds.length >= 2) {
+          msg += "已按預設名稱自動放入 " + presetPairLabel() + " 對比。";
+          if (state.addMode) msg += "可直接喺" + addArrowPlaceLabel() + "拖曳加箭咀。";
+        } else if (eligiblePhotosOf(next).length >= 2) {
+          msg += presetMissNote(next) + "請喺左邊「這組選兩張對比」撳兩張開始對比。";
         } else {
           msg += "呢組不足兩張可對比相。";
         }
@@ -2768,6 +2908,15 @@
     function bindUI() {
       $("appVersion").textContent = "版本 " + VERSION;
       $("appVersion").title = "版本 " + VERSION;
+      loadPresetNames();
+      syncPresetInputs();
+      ["presetLeft", "presetRight"].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener("input", onPresetInput);
+        el.addEventListener("change", onPresetCommit);
+        el.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); el.blur(); } });
+      });
       applyRail();
       $("btnOpenMany").addEventListener("click", () => $("fileMany").click());
       $("btnOpenFolder").addEventListener("click", () => $("fileFolder").click());
